@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "pixel_origin": "top-left",
+  "horizontal_datum": "WGS84",
+  "frames": [
+    {
+      "id": "2",
+      "filename": "chicago_frame.png",
+      "width_px": 3627,
+      "height_px": 1963,
+      "kind": "user",
+      "pairs": [
+        {
+          "id": 1,
+          "image": {
+            "x": 1575.3724703424823,
+            "y": 1335.1309014924227
+          },
+          "world": {
+            "lat": 41.878667,
+            "lon": -87.646414,
+            "altitude_m": null,
+            "altitude_datum": null,
+            "height_above_ground_m": 15,
+            "height_source": "Estimated from OSM levels",
+            "source": "OpenStreetMap",
+            "label": "Arkadia Tower podium · roof corner 7",
+            "osm_way_id": "151571145",
+            "corner_index": 6,
+            "corner_type": "roof",
+            "local_m": {
+              "east": 30.380804687191976,
+              "north": -25.879527302842476,
+              "up": 15
+            },
+            "local_origin": {
+              "lat": 41.8789,
+              "lon": -87.64678,
+              "radius_m": 180
+            }
+          }
+        },
+        {
+          "id": 2,
+          "image": {
+            "x": 1880.7732662953679,
+            "y": 1448.6426711023068
+          },
+          "world": {
+            "lat": 41.8791538,
+            "lon": -87.6464315,
+            "altitude_m": null,
+            "altitude_datum": null,
+            "height_above_ground_m": 15,
+            "height_source": "Estimated from OSM levels",
+            "source": "OpenStreetMap",
+            "label": "Arkadia Tower podium · roof corner 6",
+            "osm_way_id": "151571145",
+            "corner_index": 5,
+            "corner_type": "roof",
+            "local_m": {
+              "east": 28.928170582300286,
+              "north": 28.18980270091234,
+              "up": 15
+            },
+            "local_origin": {
+              "lat": 41.8789,
+              "lon": -87.64678,
+              "radius_m": 180
+            }
+          }
+        },
+        {
+          "id": 3,
+          "image": {
+            "x": 2156.444624297841,
+            "y": 1347.1427656215565
+          },
+          "world": {
+            "lat": 41.8791394,
+            "lon": -87.6471533,
+            "altitude_m": null,
+            "altitude_datum": null,
+            "height_above_ground_m": 15,
+            "height_source": "Estimated from OSM levels",
+            "source": "OpenStreetMap",
+            "label": "Arkadia Tower podium · roof corner 1",
+            "osm_way_id": "151571145",
+            "corner_index": 0,
+            "corner_type": "roof",
+            "local_m": {
+              "east": -30.98676062470586,
+              "north": 26.590381271297233,
+              "up": 15
+            },
+            "local_origin": {
+              "lat": 41.8789,
+              "lon": -87.64678,
+              "radius_m": 180
+            }
+          }
+        },
+        {
+          "id": 4,
+          "image": {
+            "x": 1880.7732662953679,
+            "y": 1600.5925131476947
+          },
+          "world": {
+            "lat": 41.8791538,
+            "lon": -87.6464315,
+            "altitude_m": null,
+            "altitude_datum": null,
+            "height_above_ground_m": 0,
+            "height_source": "Local ground plane",
+            "source": "OpenStreetMap",
+            "label": "Arkadia Tower podium · ground corner 6",
+            "osm_way_id": "151571145",
+            "corner_index": 5,
+            "corner_type": "ground",
+            "local_m": {
+              "east": 28.928170582300286,
+              "north": 28.18980270091234,
+              "up": 0
+            },
+            "local_origin": {
+              "lat": 41.8789,
+              "lon": -87.64678,
+              "radius_m": 180
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

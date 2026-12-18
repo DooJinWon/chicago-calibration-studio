@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Multiview Geometry</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+  <script type="module" src="/video.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell header-row">
+      <div>
+        <h1>Multiview Geometry</h1>
+        <p>Match image pixels to 3D building landmarks.</p>
+      </div>
+      <button type="button" class="primary" id="export" disabled>Export JSON</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="panel video-panel" aria-labelledby="video-heading">
+      <div class="section-heading video-header">
+        <div>
+          <h2 id="video-heading">Video calibration</h2>
+          <p>Choose an MP4 shot near the Chicago reference to compare one frame with several.</p>
+        </div>
+        <label class="upload-button primary" for="video-file">Open MP4<input id="video-file" type="file" accept=".mp4,video/mp4"></label>
+      </div>
+      <div class="video-state">
+        <p id="video-status" role="status"></p>
+        <progress id="video-progress" aria-label="Video analysis in progress" hidden></progress>
+      </div>
+      <div id="video-result" hidden>
+        <div class="video-result-heading">
+          <div><h3 id="video-name"></h3><p id="video-method"></p></div>
+          <div class="video-result-actions">
+            <p id="video-samples" class="video-samples"></p>
+            <div class="video-map-controls" id="video-map-controls" hidden>
+              <select id="video-map-mode" aria-label="Camera estimate to show on the map"></select>
+              <button type="button" id="show-video-map">Show on 3D map</button>
+            </div>
+          </div>
+        </div>
+        <div class="table-wrapper">
+          <table aria-label="Video calibration comparison">
+            <thead>
+              <tr><th>Method</th><th>Frames used</th><th id="video-rms-heading">Validation RMS</th><th>Check frames / points</th><th id="video-map-rms" hidden>Map corner RMS</th><th>Heading / pitch</th><th>Horizontal FOV</th><th>Camera position</th></tr>
+            </thead>
+            <tbody id="video-rows"></tbody>
+          </table>
+        </div>
+        <p id="video-evaluation" class="video-note"></p>
+        <details id="video-diagnostics" class="video-diagnostics" hidden>
+          <summary>Frame diagnostics</summary>
+          <ul id="video-diagnostic-list"></ul>
+        </details>
+        <section id="video-preview" class="video-preview" aria-label="Frame preview" hidden>
+          <div id="video-overlay-controls" class="video-overlay-controls" aria-label="Preview point type" role="group" hidden></div>
+          <p id="video-preview-note"></p>
+          <div id="video-figures" class="video-figures"></div>
+          <ol id="video-landmark-labels" class="video-landmark-labels" hidden></ol>
+        </section>
+      </div>
+    </section>
+
+    <form id="map-form" class="map-form">
+      <div class="form-title">
+        <h2>Map area</h2>
+        <span id="map-source">Loading sample…</span>
+      </div>
+      <label>Latitude<input id="lat" type="number" step="any" min="-85" max="85" value="40.1105" required></label>
+      <label>Longitude<input id="lon" type="number" step="any" min="-180" max="180" value="-88.2270" required></label>
+      <label>Radius (m)<input id="radius" type="number" min="50" max="800" value="180" required></label>
+      <div class="form-actions">
+        <button id="load-map" type="submit">Load OSM</button>
+        <label class="upload-button" for="map-file">Import map<input id="map-file" type="file" accept=".json,application/json"></label>
+      </div>
+    </form>
+    <p id="status" class="notice" role="status" aria-live="polite">Loading the example workspace.</p>
+
+    <section class="panel camera-panel" aria-labelledby="camera-heading">
+      <div class="section-heading">
+        <div><h2 id="camera-heading">Camera estimate</h2><p id="camera-status" role="status">Open a photo to estimate where it was taken.</p></div>
+        <button type="button" id="estimate-camera" disabled>Estimate camera</button>
+      </div>
+      <dl id="camera-result" class="camera-result" hidden>
+        <div><dt>Latitude</dt><dd id="camera-lat"></dd></div>
+        <div><dt>Longitude</dt><dd id="camera-lon"></dd></div>
+        <div><dt>Height relative to mapped ground</dt><dd id="camera-height"></dd></div>
+        <div><dt>Heading / pitch</dt><dd id="camera-direction"></dd></div>
+        <div><dt>Horizontal field of view</dt><dd id="camera-fov"></dd></div>
+        <div id="camera-altitude-row" hidden><dt>Altitude</dt><dd id="camera-altitude"></dd></div>
+      </dl>
+    </section>
+
+    <section class="workbench" id="workbench" aria-label="Image and map">
+      <article class="panel" id="frame-panel">
+        <header class="panel-header">
+          <div><h2 id="frame-heading">Image frame</h2><p id="image-info">Loading practice frame…</p><p id="video-frame-info" hidden></p></div>
+          <div class="image-actions" id="photo-actions">
+            <label class="upload-button" for="image-files">Open images<input id="image-files" type="file" accept="image/*" multiple></label>
+            <button type="button" id="find-points" disabled>Find matches</button>
+          </div>
+        </header>
+        <div class="viewer">
+          <canvas id="image-view" aria-label="Click the image to select a pixel"></canvas>
+        </div>
+        <footer class="panel-footer">
+          <select id="frame-select" aria-label="Image frame"></select>
+          <div class="view-buttons" aria-label="Image zoom">
+            <button type="button" id="image-out" aria-label="Zoom image out">−</button>
+            <button type="button" id="image-in" aria-label="Zoom image in">+</button>
+            <button type="button" id="image-fit">Fit</button>
+          </div>
+        </footer>
+      </article>
+
+      <article class="panel" id="wireframe-panel" tabindex="-1">
+        <header class="panel-header">
+          <div><h2>3D building wireframe</h2><p id="map-info">Drag to orbit · Shift-drag to pan · Scroll to zoom</p></div>
+          <div class="image-actions">
+            <button type="button" id="return-image-map" hidden>Return to image map</button>
+            <button type="button" id="reset-map">Reset view</button>
+          </div>
+        </header>
+        <div class="viewer">
+          <canvas id="map-view" aria-label="Click a building corner to select its 3D coordinates"></canvas>
+          <a class="attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
+        </div>
+        <p id="video-map-caption" class="map-caption" hidden></p>
+        <section id="camera-comparison" class="camera-comparison" hidden aria-label="Camera comparison">
+          <div class="comparison-head"><strong>Camera comparison</strong>
+            <div class="comparison-toggles">
+              <label><input id="compare-reference" type="checkbox" checked><span class="comparison-blue">Reference camera</span></label>
+              <label><input id="compare-new" type="checkbox" checked><span class="comparison-green">New camera</span></label>
+              <label><input id="compare-frustum" type="checkbox" checked> Field of view</label>
+            </div>
+          </div>
+          <p id="comparison-note" class="comparison-note"></p>
+          <div class="table-wrapper" id="comparison-table-wrap">
+            <table class="comparison-table">
+              <thead><tr><th>Parameter</th><th class="comparison-blue">Reference</th><th class="comparison-green">New</th><th>Difference</th></tr></thead>
+              <tbody id="comparison-rows"></tbody>
+            </table>
+          </div>
+          <p class="comparison-note">Frusta show viewing directions, not measured visibility or range. Both use the same drawing depth.</p>
+        </section>
+        <footer class="panel-footer">
+          <label class="inline-label" id="map-pick-control">Pick
+            <select id="pick-mode"><option value="roof">Roof corners</option><option value="ground">Ground corners</option><option value="both">All corners</option></select>
+          </label>
+          <button type="button" id="top-view" aria-pressed="false">Top view</button>
+        </footer>
+      </article>
+    </section>
+
+    <section class="pairs" aria-label="Point correspondences">
+      <div class="section-heading">
+        <div><h2>Point correspondences</h2><p>Choose the same landmark in both views, then add the pair.</p></div>
+        <span id="pair-count" class="count">0 pairs</span>
+      </div>
+      <div class="selection-row">
+        <div class="selection"><span class="dot image-dot"></span><div><h3>Image pixel</h3><p id="pixel-selection">Click a point in the image.</p></div></div>
+        <div class="selection"><span class="dot world-dot"></span><div><h3>World point</h3><p id="world-selection">Click a building corner.</p></div></div>
+        <button type="button" class="primary" id="add-pair" disabled>Add pair</button>
+      </div>
+      <div class="settings">
+        <details>
+          <summary>Manual world point</summary>
+          <form id="manual-form" class="settings-form">
+            <label>Landmark<input id="manual-label" placeholder="GPS antenna"></label>
+            <label>Latitude<input id="manual-lat" type="number" step="any" min="-90" max="90" required></label>
+            <label>Longitude<input id="manual-lon" type="number" step="any" min="-180" max="180" required></label>
+            <label>Altitude (m)<input id="manual-alt" type="number" step="any" required></label>
+            <label>Altitude datum
+              <select id="manual-datum"><option value="unspecified">Unspecified</option><option value="WGS84_ellipsoid">WGS84 ellipsoid</option><option value="mean_sea_level">Mean sea level</option></select>
+            </label>
+            <button type="submit">Use world point</button>
+          </form>
+        </details>
+        <details>
+          <summary>Map elevation reference</summary>
+          <form id="elevation-form" class="settings-form">
+            <label>Ground altitude (m)<input type="number" step="any" id="ground-alt" placeholder="Unknown"></label>
+            <label>Altitude datum
+              <select id="ground-datum"><option value="unspecified">Unspecified</option><option value="WGS84_ellipsoid">WGS84 ellipsoid</option><option value="mean_sea_level">Mean sea level</option></select>
+            </label>
+            <button type="submit">Apply elevation</button>
+          </form>
+          <p>Applies to new map points. Building heights use the best available OSM tag or an estimate.</p>
+        </details>
+      </div>
+      <div id="empty-pairs" class="empty">Saved pairs for the current image appear here.</div>
+      <div class="table-wrapper" id="table-wrapper" hidden>
+        <table>
+          <thead><tr><th>Pair</th><th>Image (x, y)</th><th>Landmark</th><th>Latitude / longitude</th><th>Elevation (m)</th><th></th></tr></thead>
+          <tbody id="pair-rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "camera_parameters": [
+    228.90888875733992,
+    -7.439508651686585,
+    77.5388543495995,
+    2.6621566544746247
+  ],
+  "building_records": 500,
+  "building_volumes": 500,
+  "fema_added": 453,
+  "fema_overlap_skipped": 22,
+  "fema_full_iou": 0.4932544052863436,
+  "hybrid_full_iou": 0.5162362729692169,
+  "fema_roi_iou": 0.5315176715176715,
+  "hybrid_roi_iou": 0.5607427384605846
+}

@@ -1,0 +1,489 @@
+{
+  "schema_version": 1,
+  "pixel_origin": "top-left",
+  "horizontal_datum": "WGS84",
+  "frames": [
+    {
+      "id": "2",
+      "filename": "chicago_frame.png",
+      "width_px": 3627,
+      "height_px": 1963,
+      "kind": "user",
+      "pairs": [
+        {
+          "id": 1,
+          "image": {
+            "x": 1575.3724703424823,
+            "y": 1335.1309014924227
+          },
+          "world": {
+            "lat": 41.878667,
+            "lon": -87.646414,
+            "altitude_m": null,
+            "altitude_datum": null,
+            "height_above_ground_m": 15,
+            "height_source": "Estimated from OSM levels",
+            "source": "OpenStreetMap",
+            "label": "Arkadia Tower podium · roof corner 7",
+            "osm_way_id": "151571145",
+            "corner_index": 6,
+            "corner_type": "roof",
+            "local_m": {
+              "east": 30.380804687191976,
+              "north": -25.879527302842476,
+              "up": 15
+            },
+            "local_origin": {
+              "lat": 41.8789,
+              "lon": -87.64678,
+              "radius_m": 650
+            }
+          }
+        },
+        {
+          "id": 2,
+          "image": {
+            "x": 1880.7732662953679,
+            "y": 1448.6426711023068
+          },
+          "world": {
+            "lat": 41.8791538,
+            "lon": -87.6464315,
+            "altitude_m": null,
+            "altitude_datum": null,
+            "height_above_ground_m": 15,
+            "height_source": "Estimated from OSM levels",
+            "source": "OpenStreetMap",
+            "label": "Arkadia Tower podium · roof corner 6",
+            "osm_way_id": "151571145",
+            "corner_index": 5,
+            "corner_type": "roof",
+            "local_m": {
+              "east": 28.928170582300286,
+              "north": 28.18980270091234,
+              "up": 15
+            },
+            "local_origin": {
+              "lat": 41.8789,
+              "lon": -87.64678,
+              "radius_m": 650
+            }
+          }
+        },
+        {
+          "id": 3,
+          "image": {
+            "x": 2156.444624297841,
+            "y": 1347.1427656215565
+          },
+          "world": {
+            "lat": 41.8791394,
+            "lon": -87.6471533,
+            "altitude_m": null,
+            "altitude_datum": null,
+            "height_above_ground_m": 15,
+            "height_source": "Estimated from OSM levels",
+            "source": "OpenStreetMap",
+            "label": "Arkadia Tower podium · roof corner 1",
+            "osm_way_id": "151571145",
+            "corner_index": 0,
+            "corner_type": "roof",
+            "local_m": {
+              "east": -30.98676062470586,
+              "north": 26.590381271297233,
+              "up": 15
+            },
+            "local_origin": {
+              "lat": 41.8789,
+              "lon": -87.64678,
+              "radius_m": 650
+            }
+          }
+        },
+        {
+          "id": 4,
+          "image": {
+            "x": 1880.7732662953679,
+            "y": 1600.5925131476947
+          },
+          "world": {
+            "lat": 41.8791538,
+            "lon": -87.6464315,
+            "altitude_m": null,
+            "altitude_datum": null,
+            "height_above_ground_m": 0,
+            "height_source": "Local ground plane",
+            "source": "OpenStreetMap",
+            "label": "Arkadia Tower podium · ground corner 6",
+            "osm_way_id": "151571145",
+            "corner_index": 5,
+            "corner_type": "ground",
+            "local_m": {
+              "east": 28.928170582300286,
+              "north": 28.18980270091234,
+              "up": 0
+            },
+            "local_origin": {
+              "lat": 41.8789,
+              "lon": -87.64678,
+              "radius_m": 650
+            }
+          }
+        },
+        {
+          "id": 5,
+          "image": {
+            "x": 2488,
+            "y": 1653
+          },
+          "world": {
+            "lat": 41.8797309,
+            "lon": -87.6466808,
+            "altitude_m": null,
+            "altitude_datum": null,
+            "height_above_ground_m": 6.0,
+            "height_source": "Estimated from OSM levels",
+            "source": "OpenStreetMap",
+            "label": "Walgreens · southeast roof corner",
+            "osm_way_id": "148910688",
+            "corner_index": 2,
+            "corner_type": "roof",
+            "local_m": {
+              "east": 8.234360179059172,
+              "north": 92.28883792151827,
+              "up": 6.0
+            },
+            "local_origin": {
+              "lat": 41.8789,
+              "lon": -87.64678,
+              "radius_m": 650
+            }
+          }
+        },
+        {
+          "id": 6,
+          "image": {
+            "x": 2640,
+            "y": 1554
+          },
+          "world": {
+            "lat": 41.8797254,
+            "lon": -87.6471656,
+            "altitude_m": null,
+            "altitude_datum": null,
+            "height_above_ground_m": 6.0,
+            "height_source": "Estimated from OSM levels",
+            "source": "OpenStreetMap",
+            "label": "Walgreens · southwest roof corner",
+            "osm_way_id": "148910688",
+            "corner_index": 9,
+            "corner_type": "roof",
+            "local_m": {
+              "east": -32.00775488127339,
+              "north": 91.67794779201984,
+              "up": 6.0
+            },
+            "local_origin": {
+              "lat": 41.8789,
+              "lon": -87.64678,
+              "radius_m": 650
+            }
+          }
+        },
+        {
+          "id": 7,
+          "image": {
+            "x": 2828,
+            "y": 1751
+          },
+          "world": {
+            "lat": 41.8800313,
+            "lon": -87.6466864,
+            "altitude_m": null,
+            "altitude_datum": null,
+            "height_above_ground_m": 6.0,
+            "height_source": "Estimated from OSM levels",
+            "source": "OpenStreetMap",
+            "label": "Walgreens · northeast roof corner",
+            "osm_way_id": "148910688",
+            "corner_index": 1,
+            "corner_type": "roof",
+            "local_m": {
+              "east": 7.769517265116355,
+              "north": 125.65454608347262,
+              "up": 6.0
+            },
+            "local_origin": {
+              "lat": 41.8789,
+              "lon": -87.64678,
+              "radius_m": 650
+            }
+          }
+        },
+        {
+          "id": 8,
+          "image": {
+            "x": 2942,
+            "y": 1637
+          },
+          "world": {
+            "lat": 41.8800262,
+            "lon": -87.647174,
+            "altitude_m": null,
+            "altitude_datum": null,
+            "height_above_ground_m": 6.0,
+            "height_source": "Estimated from OSM levels",
+            "source": "OpenStreetMap",
+            "label": "Walgreens · northwest roof corner",
+            "osm_way_id": "148910688",
+            "corner_index": 0,
+            "corner_type": "roof",
+            "local_m": {
+              "east": -32.70501925218762,
+              "north": 125.0880843275452,
+              "up": 6.0
+            },
+            "local_origin": {
+              "lat": 41.8789,
+              "lon": -87.64678,
+              "radius_m": 650
+            }
+          }
+        },
+        {
+          "id": 9,
+          "image": {
+            "x": 1303,
+            "y": 660
+          },
+          "world": {
+            "lat": 41.8735355,
+            "lon": -87.6508648,
+            "altitude_m": null,
+            "altitude_datum": null,
+            "height_above_ground_m": 103.0,
+            "height_source": "OSM height tag",
+            "source": "OpenStreetMap",
+            "label": "University Hall · southeast roof silhouette",
+            "osm_way_id": "151672201",
+            "corner_index": 1,
+            "corner_type": "roof",
+            "local_m": {
+              "east": -339.0697021342783,
+              "north": -595.8400180909293,
+              "up": 103.0
+            },
+            "local_origin": {
+              "lat": 41.8789,
+              "lon": -87.64678,
+              "radius_m": 650
+            }
+          }
+        },
+        {
+          "id": 10,
+          "image": {
+            "x": 1422,
+            "y": 664
+          },
+          "world": {
+            "lat": 41.8740164,
+            "lon": -87.6511372,
+            "altitude_m": null,
+            "altitude_datum": null,
+            "height_above_ground_m": 103.0,
+            "height_source": "OSM height tag",
+            "source": "OpenStreetMap",
+            "label": "University Hall · northwest roof silhouette",
+            "osm_way_id": "151672201",
+            "corner_index": 11,
+            "corner_type": "roof",
+            "local_m": {
+              "east": -361.68098955635395,
+              "north": -542.4260065894547,
+              "up": 103.0
+            },
+            "local_origin": {
+              "lat": 41.8789,
+              "lon": -87.64678,
+              "radius_m": 650
+            }
+          }
+        },
+        {
+          "id": 11,
+          "image": {
+            "x": 2066,
+            "y": 1205
+          },
+          "world": {
+            "lat": 41.8788605,
+            "lon": -87.6474032,
+            "altitude_m": null,
+            "altitude_datum": null,
+            "height_above_ground_m": 24.0,
+            "height_source": "Estimated from OSM levels",
+            "source": "OpenStreetMap",
+            "label": "Peerless Building · roof corner 8",
+            "osm_way_id": "148910679",
+            "corner_index": 7,
+            "corner_type": "roof",
+            "local_m": {
+              "east": -51.73037562873419,
+              "north": -4.387301838838008,
+              "up": 24.0
+            },
+            "local_origin": {
+              "lat": 41.8789,
+              "lon": -87.64678,
+              "radius_m": 650
+            }
+          },
+          "validation_only": true
+        },
+        {
+          "id": 12,
+          "image": {
+            "x": 2254,
+            "y": 1243
+          },
+          "world": {
+            "lat": 41.8791285,
+            "lon": -87.6474127,
+            "altitude_m": null,
+            "altitude_datum": null,
+            "height_above_ground_m": 24.0,
+            "height_source": "Estimated from OSM levels",
+            "source": "OpenStreetMap",
+            "label": "Peerless Building · roof corner 7",
+            "osm_way_id": "148910679",
+            "corner_index": 6,
+            "corner_type": "roof",
+            "local_m": {
+              "east": -52.51894842833031,
+              "north": 25.37970810569315,
+              "up": 24.0
+            },
+            "local_origin": {
+              "lat": 41.8789,
+              "lon": -87.64678,
+              "radius_m": 650
+            }
+          },
+          "validation_only": true
+        },
+        {
+          "id": 13,
+          "image": {
+            "x": 2380,
+            "y": 1199
+          },
+          "world": {
+            "lat": 41.87911,
+            "lon": -87.6479269,
+            "altitude_m": null,
+            "altitude_datum": null,
+            "height_above_ground_m": 24.0,
+            "height_source": "Estimated from OSM levels",
+            "source": "OpenStreetMap",
+            "label": "Peerless Building · roof corner 1",
+            "osm_way_id": "148910679",
+            "corner_index": 0,
+            "corner_type": "roof",
+            "local_m": {
+              "east": -95.20148878214422,
+              "north": 23.32489585171051,
+              "up": 24.0
+            },
+            "local_origin": {
+              "lat": 41.8789,
+              "lon": -87.64678,
+              "radius_m": 650
+            }
+          },
+          "validation_only": true
+        }
+      ],
+      "edges": [
+        {
+          "label": "Arkadia podium north parapet",
+          "landmark_ids": [
+            2,
+            3
+          ],
+          "image_samples_px": [
+            [
+              1936,
+              1446
+            ],
+            [
+              1974,
+              1430
+            ],
+            [
+              2010,
+              1416
+            ],
+            [
+              2048,
+              1401
+            ],
+            [
+              2080,
+              1388
+            ],
+            [
+              2112,
+              1376
+            ]
+          ]
+        },
+        {
+          "label": "Walgreens south roof edge",
+          "landmark_ids": [
+            5,
+            6
+          ],
+          "image_samples_px": [
+            [
+              2510,
+              1639
+            ],
+            [
+              2542,
+              1618
+            ],
+            [
+              2574,
+              1597
+            ],
+            [
+              2606,
+              1576
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "survey_references": [
+    {
+      "label": "GPS antenna",
+      "lat": 41.880672751,
+      "lon": -87.643897782,
+      "altitude_reported": 263.8104,
+      "north_std_reported": 0.0123,
+      "east_std_reported": 0.0107,
+      "up_std_reported": 0.0188,
+      "vertical_datum": null,
+      "image_point": null,
+      "status": "Coordinate recorded separately. Confirm the surveyed antenna reference point in the frame and the altitude datum before fitting."
+    }
+  ],
+  "annotation_notes": [
+    "Image observations are manually identified in the original 3627×1963 frame.",
+    "Walgreens roof height uses the OSM level estimate (6 m). University Hall has a 103 m map height; its flared roof and local ground are simplified.",
+    "University Hall points identify the ends of the visible roof silhouette in the distant tower. Their building identification is supported by its silhouette and mapped sightline.",
+    "The edge samples follow observed roof or parapet pixels. They are independent image samples of the annotated 3D line and do not establish along-edge point matches."
+  ]
+}

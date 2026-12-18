@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chicago Roof Landmark Review</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #eef0ed; color: #1b2724; font: 15px/1.4 system-ui,sans-serif; }
+  main { max-width: 1720px; margin: auto; padding: 20px; }
+  h1 { font-size: 27px; margin: 0 0 4px; letter-spacing: -.025em; }
+  h2 { font-size: 16px; margin: 0; }
+  p { margin: 6px 0; }
+  .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 12px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+  section { background: white; border: 1px solid #ccd5d1; border-radius: 10px; min-width: 0; overflow: hidden;}
+  button, select, input { font: inherit; border: 1px solid #b6c3bf; padding: 5px 8px; border-radius: 5px; background: white; color: inherit; max-width: 100%; }
+  button { cursor: pointer; }
+  .primary { background: #145c52; color: white; border-color: #145c52; }
+  .viewport { height: min(59vh, 720px); overflow: auto; background: #192522; }
+  canvas { display: block; cursor: crosshair; }
+  .subtle { color: #505e5a; font-size: 13px; }
+  .actions { margin-top: 14px; }
+  #buildingName { min-height: 21px; }
+  #feedback, #results { padding: 0 12px 10px; margin: 0; white-space: pre-wrap; }
+  @media(max-width:850px){ .grid { grid-template-columns: 1fr; } }
+</style>
+<main>
+  <h1>Chicago Roof Landmark Review</h1>
+  <p id="photoName" class="subtle"></p>
+  <p>Select a numbered roof corner on the aerial map, then click that exact corner in the photo. Choose at least two corners each from four recognizable buildings, across the left, center and right of the photo.</p>
+  <div class="grid">
+    <section>
+      <div class="toolbar">
+        <h2>Aerial map</h2>
+        <input id="filter" type="search" aria-label="Filter buildings" placeholder="Filter building name">
+        <select id="buildings" aria-label="Building"></select>
+        <button id="mapIn">Zoom in</button><button id="mapOut">Zoom out</button>
+      </div>
+      <div class="toolbar subtle" id="buildingName"></div>
+      <div class="viewport" id="mapView"><canvas id="map"></canvas></div>
+      <p class="toolbar subtle">Esri World Imagery · OSM and FEMA building geometry</p>
+    </section>
+    <section>
+      <div class="toolbar">
+        <h2>Input photo</h2>
+        <button id="photoIn">Zoom in</button><button id="photoOut">Zoom out</button><button id="photoFit">Fit width</button>
+        <label><input type="checkbox" id="hint"> Show initial projection</label>
+      </div>
+      <div class="toolbar subtle" id="selection"></div>
+      <div class="viewport" id="photoView"><canvas id="photo"></canvas></div>
+    </section>
+  </div>
+  <section class="actions">
+    <div class="toolbar">
+      <strong id="count"></strong>
+      <button id="undo">Undo last change</button>
+      <button id="calculate" class="primary">Compare on held-out buildings</button>
+    </div>
+    <p id="feedback" role="status"></p>
+    <pre id="results"></pre>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const app = {marks: [], changes: [], active: null, mapWidth: 1400, photoWidth: 900, pending: Promise.resolve()};
+
+async function request(path, marks) {
+  const response = await fetch(path, marks === undefined ? {} : {
+    method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(marks)
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error);
+  return result;
+}
+function loadImage(path) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("Could not load " + path));
+    image.src = path;
+  });
+}
+function refreshList() {
+  const selected = $("buildings").value;
+  const term = $("filter").value.trim().toLowerCase();
+  const matches = app.data.buildings.filter(item => (item.name+" "+item.id).toLowerCase().includes(term));
+  $("buildings").replaceChildren(...matches.map(item =>
+    new Option(item.name+" · "+item.corners.length, item.id)));
+  if (matches.some(item => item.id === selected)) $("buildings").value = selected;
+  selectBuilding();
+}
+function building() {
+  return app.buildings.get($("buildings").value);
+}
+function baseCanvas(id, image, width) {
+  const canvas = $(id);
+  canvas.width = Math.round(width);
+  canvas.height = Math.round(width*image.height/image.width);
+  const scale = canvas.width / image.width;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(image,0,0,canvas.width,canvas.height);
+  return [ctx,scale];
+}
+function ring(ctx,x,y,label,color) {
+  ctx.beginPath();
+  ctx.arc(x,y,5,0,Math.PI*2);
+  ctx.fillStyle = "#1c2724";
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = color;
+  ctx.stroke();
+  ctx.font = "bold 12px system-ui";
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#1c2724";
+  ctx.strokeText(label,x+8,y-4);
+  ctx.fillStyle = color;
+  ctx.fillText(label,x+8,y-4);
+}
+function drawMap() {
+  const [ctx,s] = baseCanvas("map",app.aerial,app.mapWidth);
+  const item = building();
+  if (!item) return;
+  ctx.strokeStyle = "#6ee8ed";
+  ctx.lineWidth = 1.6;
+  for (const [a,b] of item.map_lines) {
+    ctx.beginPath();
+    ctx.moveTo(a[0]*s,a[1]*s);
+    ctx.lineTo(b[0]*s,b[1]*s);
+    ctx.stroke();
+  }
+  item.corners.forEach(point => ring(ctx,point.map_xy[0]*s,point.map_xy[1]*s,
+    point.label,point.id === app.active?.id ? "#ffcf68" : "#6ee8ed"));
+}
+function drawPhoto() {
+  const [ctx,s] = baseCanvas("photo",app.photo,app.photoWidth);
+  ctx.strokeStyle = "#eeeeee65";
+  for (const fraction of [1/3,2/3]) {
+    ctx.beginPath();
+    ctx.moveTo(app.photo.width*s*fraction,0);
+    ctx.lineTo(app.photo.width*s*fraction,app.photo.height*s);
+    ctx.stroke();
+  }
+  for (const mark of app.marks) {
+    const p = app.points.get(mark.id);
+    if (p) ring(ctx,mark.pixel[0]*s,mark.pixel[1]*s,p.label,"#ffcf68");
+  }
+  if ($("hint").checked && app.active) {
+    const [x,y] = app.active.initial_xy;
+    ring(ctx,x*s,y*s,app.active.label+" projection","#6ee8ed");
+  }
+  const groups = new Set(app.marks.map(p => app.points.get(p.id)?.building));
+  const thirds = new Set(app.marks.map(p => Math.floor(p.pixel[0]*3/app.photo.width)));
+  $("count").textContent = app.marks.length+" points · "+groups.size+" buildings · "+thirds.size+"/3 columns";
+  $("selection").textContent = app.active ? "Selected "+app.active.label+". Click its location in the photo." : "Select a roof corner on the aerial map.";
+}
+function centerMap() {
+  const item = building();
+  if (!item?.corners.length) return;
+  const [x,y] = item.corners[0].map_xy;
+  const scale = $("map").width/app.aerial.width;
+  $("mapView").scrollLeft = Math.max(0,x*scale-$("mapView").clientWidth/2);
+  $("mapView").scrollTop = Math.max(0,y*scale-$("mapView").clientHeight/2);
+}
+function selectBuilding() {
+  app.active = null;
+  const item = building();
+  $("buildingName").textContent = item ? item.name+" · Height source: "+item.source : "No matching buildings.";
+  drawMap();
+  centerMap();
+  drawPhoto();
+}
+function canvasClick(event, id, image) {
+  const box = $(id).getBoundingClientRect();
+  return [(event.clientX-box.left)*image.width/box.width,(event.clientY-box.top)*image.height/box.height];
+}
+function save() {
+  const snapshot = app.marks.map(mark => ({...mark}));
+  app.pending = app.pending.catch(()=>{}).then(() => request("/marks",snapshot));
+  app.pending.catch(error => $("feedback").textContent = error.message);
+}
+async function initialize() {
+  [app.data,app.aerial,app.photo,app.marks] = await Promise.all([
+    request("/catalog"),loadImage("/aerial"),loadImage("/photo"),request("/marks")
+  ]);
+  app.buildings = new Map(app.data.buildings.map(item => [item.id,item]));
+  app.points = new Map(app.data.buildings.flatMap(item => item.corners).map(point => [point.id,point]));
+  app.photoWidth = $("photoView").clientWidth;
+  $("photoName").textContent = app.data.filename+" · Initial heading "+app.data.heading+"°";
+  refreshList();
+  $("filter").oninput = refreshList;
+  $("buildings").onchange = selectBuilding;
+  $("hint").onchange = drawPhoto;
+  $("mapIn").onclick = () => { app.mapWidth = Math.min(3600,app.mapWidth*1.5); drawMap(); centerMap(); };
+  $("mapOut").onclick = () => { app.mapWidth = Math.max(580,app.mapWidth/1.5); drawMap(); centerMap(); };
+  $("photoIn").onclick = () => { app.photoWidth = Math.min(2300,app.photoWidth*1.5); drawPhoto(); };
+  $("photoOut").onclick = () => { app.photoWidth = Math.max(380,app.photoWidth/1.5); drawPhoto(); };
+  $("photoFit").onclick = () => { app.photoWidth = $("photoView").clientWidth; drawPhoto(); };
+  $("map").onclick = event => {
+    const item = building();
+    if (!item) return;
+    const [x,y] = canvasClick(event,"map",app.aerial);
+    const distance = point => Math.hypot(point.map_xy[0]-x,point.map_xy[1]-y);
+    const closest = item.corners.reduce((a,b)=>distance(a)<distance(b)?a:b);
+    if (distance(closest)*$("map").width/app.aerial.width > 13) return;
+    app.active = closest;
+    drawMap();
+    drawPhoto();
+  };
+  $("photo").onclick = event => {
+    if (!app.active) return;
+    app.changes.push(app.marks.slice());
+    app.marks = app.marks.filter(item => item.id !== app.active.id);
+    app.marks.push({id:app.active.id,pixel:canvasClick(event,"photo",app.photo)});
+    app.active = null;
+    drawMap();
+    drawPhoto();
+    save();
+  };
+  $("undo").onclick = () => {
+    if (!app.changes.length) return;
+    app.marks = app.changes.pop();
+    drawPhoto();
+    save();
+  };
+  $("calculate").onclick = async () => {
+    $("feedback").textContent = "Comparing the same corners in both models…";
+    $("results").textContent = "";
+    try {
+      await app.pending;
+      const result = await request("/evaluate",app.marks);
+      const improved = result.status === "lower_heldout_error";
+      $("feedback").textContent = result.heldout_rms_px === null ? "Some held-out fits could not be evaluated."
+        : improved ? "Reprojection error decreased on landmarks excluded from fitting."
+        : "Reprojection error did not decrease on the held-out landmarks.";
+      $("results").textContent = "Initial RMS: "+result.baseline_rms_px+" px"
+        +"\nHeld-out RMS: "+(result.heldout_rms_px ?? "Unavailable")+" px"
+        +"\nFiles saved to "+app.data.output;
+    } catch(error) {
+      $("feedback").textContent = error.message;
+    }
+  };
+}
+initialize().catch(error => $("feedback").textContent = error.message);
+</script>
+</html>
