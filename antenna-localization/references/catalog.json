@@ -1,0 +1,76 @@
+[
+  {
+    "id": "R1",
+    "name_hypothesis": "727 West Madison",
+    "source": "https://commons.wikimedia.org/wiki/File:727_West_Madison_tower_(51711134816).jpg",
+    "author": "Chris Rycroft from Madison, Wisconsin, United States",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0",
+    "aliases": [
+      "1 South Halsted"
+    ],
+    "building_latitude": 41.881454,
+    "building_longitude": -87.646667,
+    "file": "r1.jpg"
+  },
+  {
+    "id": "R2",
+    "name_hypothesis": "Heller International Building",
+    "source": "https://commons.wikimedia.org/wiki/File:Heller_International_building_Chicago.jpg",
+    "author": "Zol87",
+    "license": "CC BY-SA 2.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/2.0",
+    "aliases": [],
+    "building_latitude": 41.88083,
+    "building_longitude": -87.64028,
+    "file": "r2.jpg"
+  },
+  {
+    "id": "R3",
+    "name_hypothesis": "BMO Tower",
+    "source": "https://commons.wikimedia.org/wiki/File:BMO_Tower,_Downtown_Chicago,_IL.jpg",
+    "author": "Sea Cow",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "aliases": [],
+    "building_latitude": 41.87722,
+    "building_longitude": -87.64,
+    "file": "r3.jpg"
+  },
+  {
+    "id": "R4",
+    "name_hypothesis": "Accenture Tower",
+    "source": "https://commons.wikimedia.org/wiki/File:CitigroupCenterChicago.jpg",
+    "author": "Jarred Trost",
+    "license": "CC BY-SA 2.5",
+    "license_url": "https://creativecommons.org/licenses/by-sa/2.5",
+    "aliases": [],
+    "building_latitude": 41.88222,
+    "building_longitude": -87.64056,
+    "file": "r4.jpg"
+  },
+  {
+    "id": "R5",
+    "name_hypothesis": "The Row",
+    "source": "https://commons.wikimedia.org/wiki/File:20230709_900_West_Randolph_06.jpg",
+    "author": "TonyTheTiger",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "aliases": [],
+    "building_latitude": 41.88496,
+    "building_longitude": -87.650169,
+    "file": "r5.jpg"
+  },
+  {
+    "id": "R6",
+    "name_hypothesis": "200 South Wacker Drive",
+    "source": "https://commons.wikimedia.org/wiki/File:200_South_Wacker,_Chicago,_Illinois.jpg",
+    "author": "Mike Oropeza",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+    "aliases": [],
+    "building_latitude": 41.879021,
+    "building_longitude": -87.63739,
+    "file": "r6.jpg"
+  }
+]

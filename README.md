@@ -1,10 +1,17 @@
-# Chicago Calibration Studio
+# Chicago Camera Projects
+
+| App | What it does | Run it |
+| --- | --- | --- |
+| **App 1 · Chicago Calibration Studio and ADS-B** | Calibrates photos and video against three Chicago references and projects recorded aircraft tracks. | Run the [Studio launcher](run_aircraft.command) from the repository root. |
+| **App 2 · Chicago Hybrid Localization** | Uses local Qwen3-VL for visual suggestions, then checks camera pose and antenna coordinates with multi-view geometry and measured map controls. | Open [the second app and setup instructions](antenna-localization/README.md). |
+
+## App 1 · Chicago Calibration Studio
 
 Chicago Calibration Studio estimates the viewing direction of a camera from photographs and short videos of the Chicago skyline. It compares an upload with three calibrated views, tests the resulting camera against building geometry, and displays the result on a local 3D map. If recorded ADS-B data are available for the same time, it can also project aircraft positions onto the footage.
 
 The app is intended for cameras near the Chicago reference location. It runs a Python server on localhost and uses Safari for the interface. The bundled 3D scene has 500 building volumes.
 
-## Run on macOS
+### Run on macOS
 
 From the repository root, create an environment with Python 3.9 and install the application dependencies. These versions were tested on macOS. If your Python 3.9 interpreter is named `python3`, use that name in the first command.
 
@@ -19,7 +26,7 @@ The launcher picks an available localhost port and opens Safari. It also prints 
 
 The seed file contains the saved Chicago calibration from this snapshot. Changes made with **Fit and save reference** go to `studio/reference-session.json`. The verification and map experiments use that file when it is present. Keep a copy if you want to compare results before and after an edit.
 
-## Estimate a camera
+### Estimate a camera
 
 1. In **Photo and video calibration**, select **Open photo or MP4**. A still image is processed once. An MP4 is sampled at up to ten positions across the clip.
 2. For video, compare **Single frame**, **Average · up to 5**, and **Average · up to 10**. The app counts the usable fits in each group and checks the aggregate poses on separate sampled frames when available. Short clips with a stationary camera are the best fit for this comparison.
@@ -27,7 +34,7 @@ The seed file contains the saved Chicago calibration from this snapshot. Changes
 
 In the reference editor, use identifiable building corners that can also be located on the map. A line annotation uses two existing point landmarks on the same building and image samples along the visible edge. Saving a fit compares the available point and line combinations using held-out reference landmarks.
 
-### Reference images
+#### Reference images
 
 - [Chicago original](multiview_geometry/projects/chicago_arkadia/chicago_frame.png) is the manually calibrated reference image.
 - [West](studio/calibration-references/west.png) comes from frame index 150 of `20261209T135705.644685957_video_10secs_snippet.mp4`.
@@ -35,7 +42,7 @@ In the reference editor, use identifiable building corners that can also be loca
 
 The two auxiliary poses are approximate. Their initial calibration and source filenames are recorded in [references.json](studio/calibration-references/references.json). Test uploads are supplied separately.
 
-### How the estimate is checked
+#### How the estimate is checked
 
 The matcher finds correspondences between the upload and reference views using SIFT. It also tries LoFTR if the outdoor checkpoint `loftr_outdoor.ckpt` is already in the PyTorch Hub checkpoints directory. The camera fit uses matching rays to estimate heading, pitch, roll, and focal length at the saved camera center. The current camera model uses a centered principal point and leaves lens distortion at zero.
 
@@ -47,7 +54,7 @@ In the five-photo development comparison, the three-reference matcher produced e
 
 In a check of the repository files with an empty LoFTR cache, the three references and the 500-building map loaded successfully. The December 14 Android clip used in the ADS-B demo produced estimates for all three video modes. The West-facing test still `20261215_090822.jpg` returned insufficient overlap in that SIFT-only check.
 
-## Overlay recorded ADS-B
+### Overlay recorded ADS-B
 
 Open a video and wait for calibration. With `run_aircraft.command`, the **Automatic ADS-B · 3D flight paths** panel first looks for local records. A recognized filename may provide a time estimate. Use **Recording UTC** to enter a verified clip start and reload if the image clock or capture metadata differ from the filename. The optional archive download pulls historical traces from [adsb.lol](https://github.com/adsblol). A day of traces can be several gigabytes.
 
@@ -61,7 +68,7 @@ Use ISO 8601 timestamps with a timezone offset, latitude and longitude in decima
 
 For the December 14 Android clip named `20261214T130802.202463233_android_10secs_snippet.mp4`, the visible clock gave a start near `2026-12-14T19:08:08.067Z`. The Chicago map-origin ellipsoid height used in that demo was approximately 147.197 m. Window reflections, precipitation, distance, and an uncertain recording clock can make an aircraft difficult to verify in the footage. A projected marker shows a predicted image position from the ADS-B record and camera fit.
 
-## Run a comparison from Terminal
+### Run a comparison from Terminal
 
 Start Studio on a known port, then run the verifier in a second terminal from the repository root. Replace the media paths with your copies.
 

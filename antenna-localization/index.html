@@ -1,0 +1,1711 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chicago Hybrid Localization Studio</title>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1220;color:#e7eef8;font:15px system-ui,sans-serif}
+header{padding:25px 30px;border-bottom:1px solid #26364b}
+h1{font-size:25px;margin:0 0 7px}
+h2{font-size:17px;margin:0 0 13px}
+p{color:#a8b7cc;line-height:1.5}
+main{padding:20px;max-width:1600px;margin:auto}
+.grid{display:grid;grid-template-columns:1.5fr 1fr;gap:16px}
+.panel{background:#131e2e;border:1px solid #28384d;border-radius:12px;padding:16px;margin-bottom:16px}
+button,select,input{background:#213047;color:#edf5ff;border:1px solid #3b506a;border-radius:6px;padding:9px;font:inherit}
+button{cursor:pointer}
+button:hover{background:#32465f}
+.primary{background:#087b69;border-color:#13957f}
+.controls{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}
+canvas{width:100%;display:block;background:#09121d;border-radius:6px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;max-height:360px;overflow:auto;color:#bdcde2;background:#0d1624;padding:12px;border-radius:7px}
+small{color:#94a7bc}
+#status{color:#f4cf76;margin:12px 0}
+.stat{color:#6fe3c4}
+label{display:block;margin:8px 0}
+@media(max-width:950px){.grid{grid-template-columns:1fr}}
+
+.gps-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:16px;
+}
+.gps-card{
+    padding:20px;
+    background:#0d1828;
+    border:1px solid #34465b;
+    border-radius:12px;
+}
+.gps-label{
+    font-size:11px;
+    letter-spacing:1.5px;
+    color:#8fa6bf;
+    margin-top:16px;
+}
+.gps-value{
+    font-size:clamp(21px,3vw,38px);
+    font-variant-numeric:tabular-nums;
+    font-weight:650;
+    color:#eaf5ff;
+    overflow-wrap:anywhere;
+}
+.gps-altitude{
+    font-size:25px;
+    color:#dceaff;
+}
+.gps-status{
+    font-size:12px;
+    margin-top:14px;
+    padding:9px;
+    border-radius:6px;
+    background:#263548;
+    color:#f8d080;
+}
+.gps-anchor{
+    border-top:1px solid #34465b;
+    margin-top:16px;
+    padding-top:12px;
+}
+.gps-A{border-top:4px solid #ffd453}
+.gps-B{border-top:4px solid #38bdf8}
+@media(max-width:650px){
+    .gps-grid{grid-template-columns:1fr}
+}
+
+
+.camera-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(230px,1fr));
+    gap:14px;
+}
+.camera-card{
+    background:#0d1828;
+    border:1px solid #34465b;
+    border-radius:11px;
+    padding:18px;
+}
+.camera-name{
+    color:#c6dcf3;
+    font-weight:600;
+    margin-bottom:12px;
+}
+.camera-status{
+    color:#f8d080;
+    font-size:12px;
+    padding:7px 9px;
+    border-radius:5px;
+    background:#25364a;
+    margin-bottom:15px;
+}
+.camera-coord{
+    font-size:29px;
+    color:#63def1;
+    font-weight:650;
+    font-variant-numeric:tabular-nums;
+    overflow-wrap:anywhere;
+    margin:3px 0 12px;
+}
+.readable-report{
+    padding:12px;
+    background:#0d1624;
+    border-radius:7px;
+    margin:12px 0;
+}
+.metric-row{
+    display:flex;
+    gap:14px;
+    justify-content:space-between;
+    border-bottom:1px solid #26364a;
+    padding:8px 0;
+}
+.metric-row span:first-child{
+    color:#a1b3c9;
+}
+.metric-row span:last-child{
+    color:#e5edf7;
+    text-align:right;
+    overflow-wrap:anywhere;
+}
+.report-group{
+    margin:14px 0;
+    padding:12px;
+    background:#142235;
+    border-radius:7px;
+}
+details{
+    margin-top:13px;
+}
+summary{
+    cursor:pointer;
+    color:#849bb6;
+    font-size:12px;
+}
+
+</style>
+</head>
+
+<body>
+<header>
+<h1>Chicago Hybrid Localization Studio</h1>
+<p>Reference-based global localization and multi-view antenna reconstruction.</p>
+</header>
+
+<main>
+
+<section class="panel" id="cameraPanel">
+    <h2>Camera Location Estimates</h2>
+
+    <p>
+        Map-based camera coordinates and geometric
+        verification status for each laboratory photograph.
+    </p>
+
+    <div id="cameraCards" class="camera-grid">
+        Waiting for location analysis...
+    </div>
+
+    <small>
+        Latitude and longitude are approximate map-derived
+        estimates. Map height is not verified WGS84 altitude.
+    </small>
+</section>
+
+
+<section class="panel" id="gpsPanel">
+    <h2>Antenna GPS Results</h2>
+
+    <p>Chicago reference coordinate system. All estimates remain experimental until independently verified.</p>
+
+    <div class="gps-grid">
+        <div class="gps-card gps-A" id="gpsA">
+            <h2 style="color:#ffd453">Antenna A</h2>
+            <div class="gps-label">LATITUDE</div>
+            <div class="gps-value">—</div>
+            <div class="gps-label">LONGITUDE</div>
+            <div class="gps-value">—</div>
+            <div class="gps-label">ALTITUDE</div>
+            <div class="gps-altitude">— m</div>
+            <div class="gps-status">Global alignment required</div>
+        </div>
+
+        <div class="gps-card gps-B" id="gpsB">
+            <h2 style="color:#38bdf8">Antenna B</h2>
+            <div class="gps-label">LATITUDE</div>
+            <div class="gps-value">—</div>
+            <div class="gps-label">LONGITUDE</div>
+            <div class="gps-value">—</div>
+            <div class="gps-label">ALTITUDE</div>
+            <div class="gps-altitude">— m</div>
+            <div class="gps-status">Global alignment required</div>
+        </div>
+    </div>
+
+    <p id="separation">
+        Antenna separation: Not calculated
+    </p>
+
+    <small>
+        Default checkerboard square: 39.85 mm
+        (estimated 27-inch display).
+    </small>
+</section>
+
+
+<div class="panel">
+<h2>Camera Calibration</h2>
+<div id="summary">Loading reference data...</div>
+
+<div class="controls">
+<button class="primary" onclick="calibrate()">Calibrate Cameras</button>
+<input id="square" type="number" min="0.01" step="0.01" value="39.85" placeholder="Measured square size (mm)" style="width:240px">
+</div>
+
+<label><input id="verifiedSquare" type="checkbox"> I measured this checkerboard square size.</label>
+<small>Default square size: 39.85 mm, estimated from a 27-inch 16:9 display. Measure the actual pattern to verify scale.</small>
+<div id="calReport" class="readable-report">No calibration yet.</div>
+</div>
+
+<div class="grid">
+
+<section class="panel">
+<h2>Multi-view Image Workspace</h2>
+
+<div class="controls">
+<select id="photo" onchange="loadPhoto()"></select>
+
+<select id="mode">
+<option value="A">Mark Antenna A</option>
+<option value="B">Mark Antenna B</option>
+<option value="map">Add Map Correspondence</option>
+<option value="crop">Select Exterior AI Crop</option>
+</select>
+
+<button onclick="clearMarks()">Clear Current Marks</button>
+</div>
+
+<canvas id="image"></canvas>
+<p id="instructions">Mark the same physical antenna point in both full-checkerboard images.</p>
+
+<div class="controls">
+<button class="primary" onclick="autoGPS()">Auto GPS Alignment</button>
+<button class="primary" onclick="solvePose()">Estimate Global Camera Pose</button>
+<button id="automaticCorners" class="primary" onclick="estimateWithAutomaticCorners()">Auto-mark Corners &amp; Estimate Position</button>
+<button id="lidarFit" class="primary" onclick="estimateWithLidar()" hidden>Fit Measured LiDAR Roofs</button>
+<button class="primary" onclick="triangulate()">Triangulate Antennas</button>
+</div>
+
+<div class="controls">
+<label><input id="visionCorners" type="checkbox" checked> Use the local vision model to check automatic corners</label>
+<label><input id="checkCorner" type="checkbox"> Hold out this building</label>
+<label><input id="confirmCorners" type="checkbox"> I confirmed the photo and map corner identities.</label>
+</div>
+<small>Local vision uses the exterior crop preview. Clear the checkbox to use image matching alone.</small><br>
+<small>Yellow / blue: antenna points. Green: checkerboard. Purple: map correspondences.</small>
+
+<div id="poseReport" class="readable-report">No global pose estimate.</div>
+</section>
+
+<section class="panel">
+<h2>Chicago 3D Building Reference</h2>
+<canvas id="map" width="650" height="570"></canvas>
+
+<label>Map zoom
+<input id="zoom" type="range" min="1" max="10" step=".5" value="1" oninput="drawMap()">
+</label>
+
+<label><input id="oblique" type="checkbox" onchange="drawMap()"> Show building height</label>
+<label><input id="lidarLayer" type="checkbox" checked onchange="drawMap(); if(photoImage.complete&amp;&amp;photoImage.naturalWidth)drawPhoto()"> Show measured LiDAR returns</label>
+<p><small>Cyan: Madison roof. Magenta: raised roof. Amber: Arkadia check roof. White on the photo: detected silhouettes.
+<a href="https://clearinghouse.isgs.illinois.edu/node/1879" target="_blank" rel="noopener noreferrer">Cook County 2022 LiDAR</a></small></p>
+<p id="selectedRoof">Click a roof corner on the map.</p>
+
+<small>Select a map corner, switch to Add Map Correspondence, and click its matching location in the photograph. Use at least ten corners from three buildings.</small>
+</section>
+</div>
+
+<div class="grid">
+
+<section class="panel">
+<h2>Detect Buildings with Local Vision</h2>
+<p>Qwen compares the selected exterior crop with the bundled Chicago reference photos on this computer.</p>
+<p id="recognitionCropStatus"></p>
+<canvas id="recognitionPreview" width="480" height="180" aria-label="Exterior window crop preview" hidden></canvas>
+<p>To change the crop, select Exterior AI Crop mode and click opposite corners in the photo.</p>
+<div class="controls">
+<button id="detectBuildings" class="primary" onclick="searchReferences('detect')">Detect Buildings from Photo</button>
+</div>
+<p id="recognitionConfig"></p>
+<details>
+<summary>Search the reference catalog by name</summary>
+<label for="buildingHint">Building name or address</label>
+<div class="controls">
+<input id="buildingHint" type="search" maxlength="100" placeholder="Search Chicago building references">
+<button onclick="searchReferences('catalog')">Search Reference DB</button>
+</div>
+</details>
+<div id="referenceResults" class="readable-report" aria-live="polite"></div>
+<details>
+<summary>Other exterior analysis tools</summary>
+<button onclick="analyze()">Analyze Exterior Crop</button>
+    <button class="primary" onclick="semanticGPS()">
+        Identify Buildings &amp; Search Pose
+    </button>
+    <p>
+        Semantic localization compares the photograph
+        with labeled 3D map views and searches for a
+        geometrically consistent camera pose.
+    </p>
+    <div id="semanticReport" class="readable-report">No semantic localization yet.</div>
+
+
+<div id="aiReport" class="readable-report">No local vision analysis.</div>
+</details>
+
+<small>AI output is visual evidence, not a verified coordinate measurement.</small>
+</section>
+
+<section class="panel">
+<h2>Antenna Reconstruction Results</h2>
+<button id="exportLocalization" type="button" onclick="exportLocalization()">Export result JSON</button>
+<div id="result" class="readable-report">No reconstruction yet.</div>
+</section>
+
+</div>
+
+<div id="status">Ready.</div>
+</main>
+
+<script>
+let S, current, selected=null, photoImage=new Image();
+const lidarResults={};
+const lidarColors={madison_roof:"#22d3ee",madison_raised:"#f472b6",arkadia_roof:"#fbbf24"};
+let marks={}, pairs={}, crops={}, cropStart=null;
+let GPS_DATA={};
+let CAMERA_ESTIMATES={};
+const CAMERA_ORIGIN={"lat": 41.8789, "lon": -87.64678};
+let mapVertices=[];
+const referenceSearches={};
+const pendingInvalidations={};
+let reconstructionRevision=0;
+
+const $=id=>document.getElementById(id);
+const canvas=$("image");
+const ctx=canvas.getContext("2d");
+const map=$("map");
+const mc=map.getContext("2d");
+
+
+function humanStatus(status){
+
+    const names={
+        geometric_candidate:"Geometric candidate",
+        semantic_geometric_candidate:"Semantic geometric candidate",
+        unverified_semantic_pose:"Unverified pose candidate",
+        rejected_candidate:"Rejected pose",
+        insufficient_map_evidence:"Insufficient map matches",
+        pose_fit_failed:"Camera pose fit failed",
+        insufficient_semantic_geometry:"More buildings required",
+        insufficient_independent_constraints:"More independent edges required",
+        experimental_calibration:"Calibration candidate",
+        local_candidate:"Local reconstruction available",
+        weak_geometry:"Geometry validation failed"
+    };
+
+    return names[status]||
+        String(status||"Not estimated").replaceAll("_"," ");
+}
+
+function uiNode(tag,cls,text){
+    const e=document.createElement(tag);
+    if(cls)e.className=cls;
+    e.textContent=text;
+    return e;
+}
+
+function numeric(value,digits=2,suffix=""){
+
+    if(typeof value!=="number"||!Number.isFinite(value))
+        return "—";
+
+    return value.toFixed(digits)+suffix;
+}
+
+function metric(parent,label,value){
+
+    const row=uiNode("div","metric-row","");
+
+    row.appendChild(uiNode("span","",label));
+
+    row.appendChild(uiNode("span","",String(value)));
+
+    parent.appendChild(row);
+}
+
+function cameraCoordinate(pose){
+
+    if(pose?.gps){
+        return {lat:pose.gps.latitude_deg,lon:pose.gps.longitude_deg,up:pose.gps.map_up_m};
+    }
+    const c=pose?.camera_center_enu_m;
+
+    if(!Array.isArray(c)||c.length!==3||
+       !c.every(Number.isFinite))
+        return null;
+
+    const allowed=[
+        "geometric_candidate",
+        "semantic_geometric_candidate",
+        "unverified_semantic_pose"
+    ];
+
+    if(!allowed.includes(pose.status))
+        return null;
+
+    const rad=Math.PI/180;
+    const R=6378137;
+
+    return {
+      lat:CAMERA_ORIGIN.lat+c[1]/R/rad,
+      lon:CAMERA_ORIGIN.lon+
+          c[0]/(R*Math.cos(CAMERA_ORIGIN.lat*rad))/rad,
+      up:c[2]
+    };
+}
+
+function renderCameraCards(){
+
+    if(!S)return;
+
+    const parent=$("cameraCards");
+
+    parent.replaceChildren();
+
+    for(const name of Object.keys(S.photos)){
+
+        const pose=CAMERA_ESTIMATES[name]||{};
+
+        const coords=cameraCoordinate(pose);
+
+        const card=uiNode("div","camera-card","");
+
+        card.appendChild(
+            uiNode("div","camera-name",name)
+        );
+
+        card.appendChild(
+            uiNode(
+                "div","camera-status",
+                humanStatus(pose.status)
+            )
+        );
+
+        card.appendChild(
+            uiNode("div","gps-label","LATITUDE")
+        );
+
+        card.appendChild(
+            uiNode(
+                "div","camera-coord",
+                coords?coords.lat.toFixed(6)+"°":"—"
+            )
+        );
+
+        card.appendChild(
+            uiNode("div","gps-label","LONGITUDE")
+        );
+
+        card.appendChild(
+            uiNode(
+                "div","camera-coord",
+                coords?coords.lon.toFixed(6)+"°":"—"
+            )
+        );
+
+        metric(card,"Heading",
+            numeric(pose.heading_deg,1,"°"));
+
+        metric(card,"Pitch",
+            numeric(pose.pitch_deg,1,"°"));
+
+        metric(card,"Map height",
+            coords?numeric(coords.up,2," m"):"—");
+
+        metric(card,"Reference offset",
+            numeric(
+                pose.distance_from_reference_m,2," m"
+            )
+        );
+
+        metric(card,"Building count",
+            pose.identified_buildings??
+            pose.inlier_building_count??
+            pose.building_count??
+            "—"
+        );
+
+        metric(card,"Holdout RMS",
+            numeric(pose.holdout_rms_px,2," px"));
+
+        if(coords){
+
+            card.appendChild(
+                uiNode(
+                    "small","",
+                    "Experimental estimate, not verified GPS."
+                )
+            );
+
+        }else{
+
+            card.appendChild(
+                uiNode(
+                    "small","",
+                    "No defensible camera coordinates yet."
+                )
+            );
+        }
+
+        parent.appendChild(card);
+    }
+
+    drawMap();
+}
+
+function diagnostics(parent,data){
+
+    const details=document.createElement("details");
+
+    details.appendChild(
+        uiNode("summary","","Technical diagnostics")
+    );
+
+    details.appendChild(
+        uiNode(
+            "pre","",
+            JSON.stringify(data,null,2)
+        )
+    );
+
+    parent.appendChild(details);
+}
+
+function report(id,data){
+
+    const parent=$(id);
+    parent.replaceChildren();
+
+    if(typeof data==="string"){
+        parent.textContent=data;
+        return;
+    }
+
+    if(!data || typeof data!=="object")return;
+
+    if(data.error){
+
+        parent.appendChild(
+            uiNode(
+                "h2","",
+                data.http_status
+                    ?"Local request error "+data.http_status
+                    :"Request failed"
+            )
+        );
+
+        parent.appendChild(
+            uiNode(
+                "p","",
+                String(data.message||data.error||"").slice(0,300)
+            )
+        );
+
+        diagnostics(parent,data);
+        return;
+    }
+
+    if(id==="calReport"){
+
+        metric(parent,"Calibration",
+            humanStatus(data.status));
+
+        metric(parent,"Focal length",
+            numeric(data.focal_length_px,2," px"));
+
+        metric(parent,"Horizontal FOV",
+            numeric(data.horizontal_fov_deg,2,"°"));
+
+        metric(parent,"Radial distortion k1",
+            numeric(data.radial_k1,6));
+
+        metric(parent,"Training RMS",
+            numeric(data.training_rms_px,2," px"));
+
+        metric(parent,"Holdout RMS",
+            numeric(data.holdout_rms_px,2," px"));
+
+        for(const [name,v] of Object.entries(data.views||{})){
+
+            metric(
+                parent,name,
+                numeric(v.reprojection_rms_px,2," px")
+            );
+        }
+
+        CAMERA_ESTIMATES={};
+        renderCameraCards();
+
+    }else if(id==="poseReport"){
+
+        const rows=data.results||{
+            [data.photo||current]:data
+        };
+
+        for(const [name,pose] of Object.entries(rows)){
+
+            const lidar=pose.method==="measured_lidar_silhouettes";
+            if(!lidar||pose.accepted||!CAMERA_ESTIMATES[name])CAMERA_ESTIMATES[name]=pose;
+
+            const group=uiNode("div","report-group","");
+
+            group.appendChild(
+                uiNode("strong","",name)
+            );
+
+            metric(group,"Status",
+                humanStatus(pose.status));
+
+            if(lidar){
+                metric(group,"Manual correspondences",pose.manual_correspondences);
+                for(const [label,fit] of [["Madison fit",pose.madison_fit],["Arkadia independent check",pose.arkadia_holdout]]){
+                    if(fit) metric(group,label,numeric(fit.rms_px,1," px")+" / "+Math.round(fit.coverage*100)+"% coverage");
+                }
+                metric(group,"Camera center spread",numeric(pose.repeated_fit_spread_m,1," m"));
+                metric(group,"Common checkerboard registered",pose.common_board_registered?"Yes":"No");
+                if(pose.reason) group.appendChild(uiNode("p","",pose.reason));
+            }else{
+                metric(group,"Map matches",pose.mapped_points??"—");
+                metric(group,"Holdout RMS",numeric(pose.holdout_rms_px,2," px"));
+            }
+            if(pose.automatic){
+                metric(group,"Reference feature matches",pose.reference_feature_matches);
+                if(pose.used_vision) metric(group,"Vision AI proposals",pose.vision_proposal_count);
+                if(pose.message) group.appendChild(uiNode("p","",pose.message));
+            }
+
+            if(pose.holdout_buildings) metric(group,"Check buildings",pose.holdout_buildings.join(", "));
+
+            parent.appendChild(group);
+        }
+
+        renderCameraCards();
+
+    }else if(id==="semanticReport"){
+
+        parent.appendChild(
+            uiNode("h2","","Recognized Building Candidates")
+        );
+
+        const buildings=data.building_candidates||[];
+
+        if(!buildings.length){
+
+            parent.appendChild(
+                uiNode("p","","No reliable building candidate identified.")
+            );
+        }
+
+        for(const b of buildings){
+
+            const group=uiNode("div","report-group","");
+
+            group.appendChild(
+                uiNode(
+                    "strong","",
+                    b.map_id+" — "+(b.actual_map_name||"Unnamed map building")
+                )
+            );
+
+            metric(group,"AI name hypothesis",
+                b.name_hypothesis||"Unknown");
+
+            metric(group,"Visible edges",
+                (b.visible_edges||[]).join(", ")||"None confirmed");
+
+            group.appendChild(
+                uiNode("p","",b.evidence||"")
+            );
+
+            parent.appendChild(group);
+        }
+
+        if(data.pose_search){
+
+            metric(
+                parent,
+                "Camera pose",
+                humanStatus(data.pose_search.status)
+            );
+
+            metric(
+                parent,
+                "Identified buildings",
+                data.pose_search.identified_buildings??"—"
+            );
+
+            metric(
+                parent,
+                "Holdout RMS",
+                numeric(data.pose_search.holdout_rms_px,2," px")
+            );
+
+            CAMERA_ESTIMATES[data.photo||current]=data.pose_search;
+
+            if(data.pose_search.message){
+
+                parent.appendChild(
+                    uiNode("p","",data.pose_search.message)
+                );
+            }
+
+            renderCameraCards();
+        }
+
+    }else if(id==="result"){
+
+        for(const name of ["A","B"]){
+
+            const v=data[name]||{};
+
+            const group=uiNode("div","report-group","");
+
+            group.appendChild(
+                uiNode("strong","","Antenna "+name)
+            );
+
+            metric(group,"Status",humanStatus(v.status));
+
+            metric(group,"Reprojection RMS",
+                numeric(v.reprojection_rms_px,2," px"));
+
+            if(v.board_coordinates_m){
+
+                metric(
+                    group,
+                    "Local XYZ",
+                    v.board_coordinates_m.map(
+                        x=>x.toFixed(3)
+                    ).join(", ")+" m"
+                );
+            }
+
+            parent.appendChild(group);
+        }
+
+        metric(
+            parent,
+            "Antenna separation",
+            numeric(data.antenna_separation_m,3," m")
+        );
+
+    }else{
+
+        parent.appendChild(
+            uiNode(
+                "p","",
+                data.analysis||data.message||humanStatus(data.status)
+            )
+        );
+    }
+
+    diagnostics(parent,data);
+}
+
+
+
+async function api(path,data){
+  let response=await fetch(path,data===undefined?{}:{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify(data)
+  });
+  let json=await response.json();
+  if(!response.ok)throw Error(json.error||"Request failed.");
+  return json;
+}
+
+async function run(id,fn){
+  try{
+    $("status").textContent="Processing...";
+    let result=await fn();
+    report(id,result);
+    $("status").textContent="Completed. Inspect the verification status.";
+  }catch(e){
+    report(id,e.message);
+    $("status").textContent=e.message;
+  }
+}
+
+async function init(){
+  S=await api("/api/init");
+
+  $("summary").textContent=
+    Object.keys(S.photos).length+" photographs · "+
+    S.buildings.length+" buildings · "+
+    (S.local_model_ready?"Local vision ready":"Image matching only");
+
+  for(let name in S.photos){
+    let option=document.createElement("option");
+    option.value=name;
+    option.textContent=name;
+    $("photo").appendChild(option);
+    marks[name]={};
+    pairs[name]=[];
+
+    try{
+        const saved=JSON.parse(
+            localStorage.getItem("chicago-hybrid-antenna-marks")||"{}"
+        );
+        if(saved[name])marks[name]=saved[name];
+    }catch(e){}
+  }
+
+  $("visionCorners").checked=S.local_model_ready;
+  $("recognitionConfig").textContent=S.local_model_ready
+    ?"Local model: "+S.local_model
+    :"Start Ollama in local-only mode with "+S.local_model+" to enable photo detection.";
+  renderCameraCards();
+  loadPhoto();
+}
+
+function loadPhoto(){
+  current=$("photo").value;
+  $("lidarFit").hidden=current!==S.lidar_controls?.photo;
+  cropStart=null;
+  $("recognitionPreview").hidden=true;
+  selected=null;
+  $("confirmCorners").checked=false;
+  renderReferences();
+  drawMap();
+
+  photoImage.onload=()=>{
+    canvas.width=photoImage.naturalWidth;
+    canvas.height=photoImage.naturalHeight;
+    drawPhoto();
+    updateCropPreview();
+  };
+
+  photoImage.src="/photo/"+current;
+}
+
+function dot(x,y,color,label=""){
+  const r=canvas.width/290;
+  ctx.fillStyle=color;
+  ctx.beginPath();
+  ctx.arc(x,y,r,0,Math.PI*2);
+  ctx.fill();
+
+  if(label){
+    ctx.font=`${Math.max(20,r*2)}px sans-serif`;
+    ctx.fillText(label,x+r,y-r);
+  }
+}
+
+function drawPhoto(){
+  ctx.drawImage(photoImage,0,0,canvas.width,canvas.height);
+
+  const lidar=lidarResults[current];
+  if(lidar && $("lidarLayer").checked){
+    for(const [key,points] of Object.entries(lidar.lidar_projections_px||{})){
+      ctx.fillStyle=lidarColors[key];
+      for(const [x,y] of points)ctx.fillRect(x-3,y-3,6,6);
+    }
+    ctx.fillStyle="#ffffff";
+    for(const points of Object.values(lidar.observed_px||{})){
+      for(const [x,y] of points)ctx.fillRect(x-2,y-2,4,4);
+    }
+  }
+
+  for(let p of S.photos[current].points)
+    dot(p[0],p[1],"#52dc91");
+
+  for(let k in marks[current]){
+    let p=marks[current][k];
+    dot(p[0],p[1],k==="A"?"#ffd453":"#38bdf8",k);
+  }
+
+  pairs[current].forEach((p,i)=>
+    dot(p.pixel[0],p.pixel[1],p.check_only?"#fbbf24":"#d59bff",String(i+1))
+  );
+  for(const item of CAMERA_ESTIMATES[current]?.matched_corners||[]){
+    dot(...item.pixel,item.check_only?"#fbbf24":"#d59bff",item.id);
+  }
+  for(const item of CAMERA_ESTIMATES[current]?.observations||[]){
+    ctx.strokeStyle=item.role==="holdout"?"#fbbf24":item.role==="outlier"?"#f87171":"#4ade80";
+    ctx.lineWidth=4;
+    ctx.beginPath();
+    ctx.moveTo(...item.pixel);
+    ctx.lineTo(...item.projected);
+    ctx.stroke();
+    dot(...item.projected,ctx.strokeStyle);
+  }
+
+  const crop=recognitionCrop(current);
+  if(crop){
+    const [x1,y1,x2,y2]=crop;
+    ctx.strokeStyle="#38bdf8";
+    ctx.lineWidth=6;
+    ctx.strokeRect(x1,y1,x2-x1,y2-y1);
+  }
+  const search=referenceSearches[current];
+  for(const detection of search?.data?.detections||[]){
+    const [x1,y1,x2,y2]=detection.box_px;
+    ctx.strokeStyle=search.selected?.id===detection.reference_id?"#fbbf24":"#facc80";
+    ctx.fillStyle=ctx.strokeStyle;
+    ctx.lineWidth=5;
+    ctx.font="bold 29px sans-serif";
+    ctx.strokeRect(x1,y1,x2-x1,y2-y1);
+    ctx.fillText(detection.building,x1,Math.max(34,y1-8));
+  }
+}
+
+canvas.onclick=e=>{
+  let b=canvas.getBoundingClientRect();
+
+  let p=[
+    (e.clientX-b.left)*canvas.width/b.width,
+    (e.clientY-b.top)*canvas.height/b.height
+  ];
+
+  let mode=$("mode").value;
+
+  if(mode==="A"||mode==="B"){
+    marks[current][mode]=p;
+    persistMarks();
+    clearReconstruction();
+  }else if(mode==="map"){
+    if(!selected){
+      $("status").textContent="Select a map roof corner first.";
+      return;
+    }
+    if(pairs[current].some(pair=>pair.building===selected.building&&pair.vertex===selected.vertex)){
+      $("status").textContent="This map corner is already paired.";
+      return;
+    }
+    pairs[current].push({...selected,pixel:p,check_only:$("checkCorner").checked});
+    invalidatePose(current);
+    $("status").textContent=pairs[current].length+" map correspondences.";
+  }else{
+    if(!cropStart){
+      cropStart=p;
+      $("status").textContent="Click the opposite corner of the exterior crop.";
+      return;
+    }
+    crops[current]=[...cropStart,...p];
+    delete referenceSearches[current];
+    cropStart=null;
+    updateCropPreview();
+    renderReferences();
+    drawMap();
+  }
+
+  drawPhoto();
+};
+
+function clearMarks(){
+  marks[current]={};
+  persistMarks();
+  pairs[current]=[];
+  invalidatePose(current);
+  delete crops[current];
+  delete referenceSearches[current];
+  updateCropPreview();
+  renderReferences();
+  cropStart=null;
+  drawPhoto();
+  drawMap();
+}
+
+function drawMap(){
+  if(!S)return;
+
+  mc.fillStyle="#09121d";
+  mc.fillRect(0,0,map.width,map.height);
+
+  const center=S.reference_center;
+
+  const zoom=Number($("zoom").value);
+  const scale=zoom*map.width/1900;
+  const oblique=$("oblique").checked;
+  const highlights=new Map((referenceSearches[current]?.selected?.geometry?.candidates||[])
+     .map(candidate=>[candidate.building,candidate.relation]));
+
+  function xy(p){
+    return [
+      (p[0]-center[0])*scale+map.width/2,
+      map.height/2-(p[1]-center[1]+(oblique ? p[2]*.75 : 0))*scale
+    ];
+  }
+
+  mapVertices=[];
+
+  S.buildings.forEach((b,bi)=>{
+    const outline=highlights.get(bi);
+    if(oblique&&b.base){
+      for(let i=0;i<b.base.length;i++){
+        const j=(i+1)%b.base.length;
+        mc.beginPath();
+        mc.moveTo(...xy(b.base[i]));
+        mc.lineTo(...xy(b.roof[i]));
+        mc.lineTo(...xy(b.roof[j]));
+        mc.lineTo(...xy(b.base[j]));
+        mc.closePath();
+        mc.strokeStyle="#34495e";
+        mc.stroke();
+      }
+    }
+    mc.beginPath();
+
+    b.roof.forEach((p,vi)=>{
+      let q=xy(p);
+
+      if(vi===0)mc.moveTo(...q);
+      else mc.lineTo(...q);
+
+      mapVertices.push({building:bi,vertex:vi,q});
+    });
+
+    mc.closePath();
+    mc.fillStyle="#253b50";
+    mc.strokeStyle=outline==="name_match_requires_review"?"#4ade80":outline?"#fbbf24":"#3f5970";
+    mc.lineWidth=outline?2:1;
+    mc.fill();
+    mc.stroke();
+  });
+
+  if($("lidarLayer").checked){
+    for(const [key,band] of Object.entries(S.lidar_controls?.bands||{})){
+      mc.fillStyle=lidarColors[key];
+      for(const point of band.points_enu_m){
+        const [x,y]=xy(point);
+        mc.fillRect(x-1,y-1,2,2);
+      }
+    }
+  }
+
+  const footprint=referenceSearches[current]?.selected?.geometry?.reference_footprint;
+  if(footprint){
+    mc.save();
+    mc.beginPath();
+    footprint.outline_enu_m.forEach((point,index)=>index?mc.lineTo(...xy(point)):mc.moveTo(...xy(point)));
+    mc.closePath();
+    mc.setLineDash([5,4]);
+    mc.lineWidth=2;
+    mc.strokeStyle="#a78bfa";
+    mc.stroke();
+    mc.restore();
+  }
+
+  mc.fillStyle="#38bdf8";
+  mc.beginPath();
+  mc.arc(...xy(center),6,0,Math.PI*2);
+  mc.fill();
+
+  if(selected){
+    let v=mapVertices.find(z=>z.building===selected.building&&z.vertex===selected.vertex);
+
+    if(v){
+      mc.fillStyle="#d59bff";
+      mc.beginPath();
+      mc.arc(v.q[0],v.q[1],6,0,Math.PI*2);
+      mc.fill();
+    }
+  }
+
+  mc.fillStyle="#b7d5ed";
+  mc.font="13px sans-serif";
+  mc.fillText("N ↑",12,20);
+
+  for(const [name,pose] of Object.entries(CAMERA_ESTIMATES)){
+
+    if(!cameraCoordinate(pose))continue;
+
+    const q=xy(pose.camera_center_enu_m);
+
+    const color=
+        pose.status==="unverified_semantic_pose"
+        ?"#fbbf24":"#4ade80";
+
+    mc.fillStyle=color;
+    mc.beginPath();
+    mc.arc(q[0],q[1],7,0,Math.PI*2);
+    mc.fill();
+
+    mc.font="bold 12px sans-serif";
+    mc.fillText(
+        "Camera "+name.slice(9,15),
+        q[0]+10,q[1]-9
+    );
+
+    if(Number.isFinite(pose.heading_deg)){
+
+        const a=pose.heading_deg*Math.PI/180;
+
+        mc.strokeStyle=color;
+        mc.lineWidth=2;
+        mc.beginPath();
+        mc.moveTo(q[0],q[1]);
+        mc.lineTo(
+            q[0]+24*Math.sin(a),
+            q[1]-24*Math.cos(a)
+        );
+        mc.stroke();
+    }
+  }
+
+
+  for(const name of ["A","B"]){
+
+    const candidates=GPS_DATA[name]?.global_candidates||[];
+
+    for(const candidate of candidates){
+
+        if(!Array.isArray(candidate.enu_m))continue;
+
+        const q=xy(candidate.enu_m);
+
+        mc.fillStyle=name==="A"?"#ffd453":"#38bdf8";
+        mc.beginPath();
+        mc.arc(q[0],q[1],8,0,Math.PI*2);
+        mc.fill();
+
+        mc.font="bold 14px sans-serif";
+        mc.fillText("Antenna "+name,q[0]+12,q[1]-7);
+    }
+  }
+}
+
+map.onclick=e=>{
+  if(!S)return;
+
+  let r=map.getBoundingClientRect();
+  let x=(e.clientX-r.left)*map.width/r.width;
+  let y=(e.clientY-r.top)*map.height/r.height;
+
+  let best=null,dist=Infinity;
+
+  for(let v of mapVertices){
+    let d=Math.hypot(v.q[0]-x,v.q[1]-y);
+    if(d<dist){dist=d;best=v}
+  }
+
+  if(!best||dist>15)return;
+
+  selected={building:best.building,vertex:best.vertex};
+
+  let b=S.buildings[best.building];
+
+  $("selectedRoof").textContent=
+    "Selected building "+b.name+
+    " · Roof corner "+(best.vertex+1);
+
+  $("mode").value="map";
+  drawMap();
+};
+
+
+function coordinateFields(obj){
+
+    if(!obj || typeof obj!=="object") return null;
+
+    const aliases = {
+        latitude:[
+            "latitude","lat","latdeg","latitudedeg",
+            "gpslatitude","cameralatitude",
+            "cameralatitudedeg","latitude/deg"
+        ],
+        longitude:[
+            "longitude","lon","lng","londeg",
+            "longitudedeg","gpslongitude",
+            "cameralongitude","cameralongitudedeg"
+        ],
+        altitude:[
+            "altitude","altitudem","altitudewgs84m",
+            "ellipsoidheightm","gpsaltitudem",
+            "cameraaltitudem","heightwgs84m"
+        ]
+    };
+
+    const fields={};
+
+    for(const [key,value] of Object.entries(obj)){
+
+        if(value===null || value==="" || typeof value==="object")
+            continue;
+
+        const name=key.toLowerCase().replace(/[^a-z0-9]/g,"");
+        const num=Number(value);
+
+        if(!Number.isFinite(num)) continue;
+
+        for(const [field,names] of Object.entries(aliases)){
+            if(names.includes(name)) fields[field]=num;
+        }
+    }
+
+    if(Number.isFinite(fields.latitude) &&
+       Number.isFinite(fields.longitude) &&
+       Math.abs(fields.latitude)<=90 &&
+       Math.abs(fields.longitude)<=180){
+        return fields;
+    }
+
+    for(const value of Object.values(obj)){
+        if(value && typeof value==="object"){
+            const found=coordinateFields(value);
+            if(found) return found;
+        }
+    }
+
+    return null;
+}
+
+function element(tag,cls,value){
+    let e=document.createElement(tag);
+    if(cls)e.className=cls;
+    e.textContent=value;
+    return e;
+}
+
+function renderGPS(data){
+
+    GPS_DATA=data;
+
+    for(const name of ["A","B"]){
+
+        const card=$("gps"+name);
+        const result=data[name]||{};
+        const candidates=result.global_candidates||[];
+
+        card.replaceChildren();
+
+        let title=element("h2","","Antenna "+name);
+        title.style.color=name==="A"?"#ffd453":"#38bdf8";
+        card.appendChild(title);
+
+        const valid=candidates.map(candidate=>({
+            candidate,
+            coords:coordinateFields(candidate.gps_candidate)
+        })).filter(x=>x.coords);
+
+        const showCoordinates=coords=>{
+            card.appendChild(element("div","gps-label","LATITUDE"));
+            card.appendChild(element(
+                "div","gps-value",
+                coords?coords.latitude.toFixed(8)+"°":"—"
+            ));
+
+            card.appendChild(element("div","gps-label","LONGITUDE"));
+            card.appendChild(element(
+                "div","gps-value",
+                coords?coords.longitude.toFixed(8)+"°":"—"
+            ));
+
+            card.appendChild(element("div","gps-label","REPORTED ALTITUDE"));
+            card.appendChild(element(
+                "div","gps-altitude",
+                coords&&Number.isFinite(coords.altitude)
+                    ?coords.altitude.toFixed(2)+" m":"— m"
+            ));
+        };
+
+        if(valid.length){
+
+            valid.forEach((item,index)=>{
+
+                if(index>0){
+                    card.appendChild(element(
+                        "div","gps-anchor","Alternative anchor"
+                    ));
+                }
+
+                showCoordinates(item.coords);
+
+                card.appendChild(element(
+                    "small","",
+                    "Anchor: "+item.candidate.anchor_photo
+                ));
+            });
+
+            card.appendChild(element(
+                "div","gps-status",
+                "Experimental GPS candidate — not independently verified"
+            ));
+
+        }else{
+
+            showCoordinates(null);
+
+            let message="Global alignment required";
+
+            if(result.status==="weak_geometry"){
+                message="Local geometry validation failed";
+            }else if(candidates.length){
+                message="GPS conversion unavailable or coordinate format not recognized";
+            }else if(result.georeference_status==="measured_square_size_required"){
+                message="Enter and confirm the measured checkerboard square size";
+            }else if(result.georeference_status==="anchor_disagreement"){
+                message="Independent map anchors disagree";
+            }else if(result.status==="local_candidate"){
+                message="A photo with a common checkerboard frame and checked map pose is required";
+            }
+
+            card.appendChild(element("div","gps-status",message));
+        }
+
+        if(result.board_coordinates_m){
+            const xyz=result.board_coordinates_m.map(v=>Number(v).toFixed(3));
+
+            card.appendChild(element(
+                "p","","Local XYZ: "+xyz.join(", ")+" m"
+            ));
+        }
+
+        if(Number.isFinite(result.reprojection_rms_px)){
+            card.appendChild(element(
+                "small","",
+                "Reprojection RMS: "+result.reprojection_rms_px.toFixed(2)+" px"
+            ));
+        }
+    }
+
+    $("separation").textContent=
+        Number.isFinite(data.antenna_separation_m)
+        ?"Antenna separation: "+data.antenna_separation_m.toFixed(3)+" m"
+        :"Antenna separation: Not validated";
+
+    if(S)drawMap();
+}
+
+function persistMarks(){
+    try{
+        localStorage.setItem(
+            "chicago-hybrid-antenna-marks",
+            JSON.stringify(marks)
+        );
+    }catch(e){}
+}
+
+
+function clearReconstruction(){
+  reconstructionRevision++;
+  renderGPS({});
+  report("result","Reconstruction needs to be rerun for the current inputs.");
+}
+
+function invalidatePose(name){
+  delete CAMERA_ESTIMATES[name];
+  $("confirmCorners").checked=false;
+  report("poseReport","Map correspondences changed. Re-estimate the camera pose.");
+  clearReconstruction();
+  renderCameraCards();
+  pendingInvalidations[name]=api("/api/invalidate-map-pose",{photo:name}).then(()=>true,error=>{
+    $("status").textContent=error.message;
+    return false;
+  });
+}
+
+function recognitionCrop(name){
+  const box=crops[name]||S?.photos[name]?.suggested_exterior_crop_px;
+  if(!box)return null;
+  const [x1,y1,x2,y2]=box;
+  return [Math.floor(Math.min(x1,x2)),Math.floor(Math.min(y1,y2)),
+    Math.floor(Math.max(x1,x2)),Math.floor(Math.max(y1,y2))];
+}
+
+function updateCropPreview(){
+  const preview=$("recognitionPreview");
+  const box=recognitionCrop(current);
+  preview.hidden=true;
+  $("recognitionCropStatus").textContent=box
+    ? "Exterior crop for "+current
+    : "Select an exterior window crop for this photo.";
+  if(!box||!photoImage.complete||!photoImage.naturalWidth)return;
+  const [left,top,right,bottom]=box;
+  const width=right-left,height=bottom-top;
+  if(width<30||height<30)return;
+  const scale=Math.min(1,480/width,240/height);
+  preview.width=Math.max(1,Math.round(width*scale));
+  preview.height=Math.max(1,Math.round(height*scale));
+  preview.getContext("2d").drawImage(photoImage,left,top,width,height,0,0,preview.width,preview.height);
+  preview.hidden=false;
+}
+
+function renderReferences(){
+  const parent=$("referenceResults");
+  parent.replaceChildren();
+  const search=referenceSearches[current];
+  $("detectBuildings").disabled=Boolean(search?.loading);
+  if(!search){
+    return;
+  }
+  if(search.error||search.loading){
+    parent.appendChild(uiNode("p","",search.error||(search.mode==="detect"?"Detecting buildings in the exterior crop…":"Searching building references…")));
+    return;
+  }
+  const {data}=search;
+  if(data.detections){
+    const messages={
+      buildings_detected:data.detections.length+" detected building"+(data.detections.length===1?"":"s"),
+      no_supported_identity:"No building could be identified from the available references.",
+      no_references:"No public reference photos are available for comparison."
+    };
+    parent.appendChild(uiNode("p","",messages[data.status]||humanStatus(data.status)));
+    if(data.compared_reference_count)metric(parent,"Public references compared",data.compared_reference_count);
+  }else{
+    parent.appendChild(uiNode("p","",humanStatus(data.status)));
+  }
+  if(data.selected_building&&!data.detections){
+    parent.appendChild(uiNode("strong","",data.selected_building));
+    if(data.comparison?.confidence) metric(parent,"Visual confidence",data.comparison.confidence);
+    for(const key of ["evidence","limitations"]){
+      if(data.comparison?.[key]) metric(parent,humanStatus(key),[].concat(data.comparison[key]).join("; "));
+    }
+  }
+  for(const ref of data.references||[]){
+    const section=uiNode("div","report-group","");
+    const button=uiNode("button","",ref.name_hypothesis);
+    button.type="button";
+    button.setAttribute("aria-pressed",String(ref===search.selected));
+    button.onclick=()=>{
+      search.selected=ref;
+      renderReferences();
+      drawMap();
+      if(photoImage.complete&&photoImage.naturalWidth)drawPhoto();
+    };
+    section.appendChild(button);
+    const detection=data.detections?.find(item=>item.reference_id===ref.id);
+    if(detection){
+      metric(section,"Visual confidence",detection.confidence);
+      section.appendChild(uiNode("p","",detection.evidence));
+    }
+    if(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(ref.image_url||"")){
+      const image=document.createElement("img");
+      image.src=ref.image_url;
+      image.alt=ref.name_hypothesis;
+      image.loading="lazy";
+      image.style.cssText="display:block;max-width:100%;max-height:220px;margin:8px 0";
+      section.appendChild(image);
+    }
+    section.appendChild(uiNode("small","",[ref.author,ref.license].filter(Boolean).join(" · ")));
+    if(/^https:\/\/commons\.wikimedia\.org\//.test(ref.source||"")){
+      const source=uiNode("a",""," Wikimedia source");
+      source.href=ref.source;
+      source.target="_blank";
+      source.rel="noopener noreferrer";
+      section.appendChild(source);
+    }
+    if(ref===search.selected){
+      metric(section,"Map-corner geometry",humanStatus(ref.geometry.status));
+      section.appendChild(uiNode("p","",ref.geometry.notes));
+      if(ref.geometry.measured_lidar_roof){
+        section.appendChild(uiNode("p","",ref.geometry.measured_lidar_roof));
+      }
+      const footprint=ref.geometry.reference_footprint;
+      if(footprint){
+        metric(section,"County LiDAR maximum height",numeric(footprint.highest_point_above_ground_m,1," m"));
+        const source=uiNode("a","","County footprint · dashed purple on the map");
+        source.href=footprint.source_url;
+        source.target="_blank";
+        source.rel="noopener noreferrer";
+        section.appendChild(source);
+      }
+      for(const candidate of ref.geometry.candidates){
+        metric(section,candidate.name,
+          numeric(candidate.height_m,1," m")+" · "+humanStatus(candidate.relation)+" · "+candidate.source);
+      }
+    }
+    parent.appendChild(section);
+  }
+}
+
+async function searchReferences(mode){
+  if(!current)return;
+  const name=current;
+  const payload={photo:name,mode};
+  const search={loading:true,mode};
+  if(mode==="detect"){
+    payload.crop=recognitionCrop(name);
+    if(!payload.crop){
+      referenceSearches[name]={error:"Select an exterior crop to analyze on this computer."};
+      renderReferences();
+      return;
+    }
+  }else{
+    payload.hint=$("buildingHint").value;
+  }
+  referenceSearches[name]=search;
+  renderReferences();
+  try{
+    const data=await api("/api/recognize-exterior",payload);
+    search.data=data;
+    search.selected=data.references[0]||null;
+  }catch(error){
+    search.error=error.message;
+  }finally{
+    search.loading=false;
+    if(current===name&&referenceSearches[name]===search){
+      renderReferences();
+      drawMap();
+      if(photoImage.complete&&photoImage.naturalWidth)drawPhoto();
+    }
+  }
+}
+
+function exportLocalization(){
+  const documentData={camera_poses:CAMERA_ESTIMATES, antennas:GPS_DATA,
+    square_mm:Number($("square").value), square_size_verified:$("verifiedSquare").checked};
+  const link=document.createElement("a");
+  const url=URL.createObjectURL(new Blob([JSON.stringify(documentData,null,2)],{type:"application/json"}));
+  link.href=url;
+  link.download="chicago-localization.json";
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+$("square").addEventListener("input",()=>{
+  $("verifiedSquare").checked=false;
+  clearReconstruction();
+});
+$("verifiedSquare").addEventListener("change",clearReconstruction);
+
+function calibrate(){
+  run("calReport",async()=>{
+    const result=await api("/api/calibrate",{});
+    clearReconstruction();
+    return result;
+  });
+}
+
+function autoGPS(){
+
+    run("poseReport",async()=>{
+
+        $("status").textContent=
+            "Matching exterior features against Chicago reference...";
+
+        const selectedCrops=Object.fromEntries(Object.keys(S.photos).map(name=>[name,recognitionCrop(name)]));
+        const alignment=await api("/api/auto-align",{crops:selectedCrops});
+
+        const reconstruction=await api("/api/triangulate",{
+            marks,
+            square_mm:Number($("square").value)||0,
+            square_size_verified:$("verifiedSquare").checked
+        });
+
+        report("result",reconstruction);
+
+        renderGPS(reconstruction);
+
+        return alignment;
+    });
+}
+
+async function estimateWithAutomaticCorners(){
+  const name=current;
+  if(!name)return;
+  const vision=$("visionCorners").checked;
+  const payload={photo:name,vision};
+  if(vision){
+    payload.crop=recognitionCrop(name);
+    if(!payload.crop){
+      report("poseReport","Select an exterior crop for local vision, or clear the local vision checkbox.");
+      return;
+    }
+  }else if(crops[name]){
+    payload.crop=recognitionCrop(name);
+  }
+  const pending=pendingInvalidations[name];
+  const button=$("automaticCorners");
+  button.disabled=true;
+  try{
+    await run("poseReport",async()=>{
+      if(pending&&!(await pending))throw Error("Could not clear stale map correspondences. Try again.");
+      const result=await api("/api/automatic-corner-pose",payload);
+      if(pending!==pendingInvalidations[name])throw Error("Map pairs changed. Run the automatic fit again.");
+      clearReconstruction();
+      CAMERA_ESTIMATES[name]=result;
+      if(current===name&&photoImage.complete&&photoImage.naturalWidth)drawPhoto();
+      return result;
+    });
+  }finally{
+    button.disabled=false;
+  }
+}
+
+async function estimateWithLidar(){
+  const name=current;
+  if(name!==S.lidar_controls?.photo)return;
+  const pending=pendingInvalidations[name];
+  const button=$("lidarFit");
+  button.disabled=true;
+  try{
+    await run("poseReport",async()=>{
+      $("status").textContent="Fitting Madison roof and checking the separate Arkadia roof…";
+      if(pending&&!(await pending))throw Error("Could not clear stale map correspondences. Try again.");
+      const result=await api("/api/lidar-roof-pose",{photo:name});
+      if(pending!==pendingInvalidations[name])throw Error("Map correspondences changed. Run the roof fit again.");
+      lidarResults[name]=result;
+      if(result.accepted)clearReconstruction();
+      if(current===name&&photoImage.complete&&photoImage.naturalWidth)drawPhoto();
+      return result;
+    });
+  }finally{
+    button.disabled=false;
+  }
+}
+
+function solvePose(){
+  const name=current, version=pendingInvalidations[name];
+  const payload={photo:name,pairs:pairs[name].slice(),controls_confirmed:$("confirmCorners").checked};
+  clearReconstruction();
+  delete CAMERA_ESTIMATES[name];
+  renderCameraCards();
+  run("poseReport",async()=>{
+    if(version&&!(await version))throw Error("Could not clear the previous map pose. Try again.");
+    const result=await api("/api/pose",payload);
+    if(version!==pendingInvalidations[name])throw Error("Map pairs changed. Estimate the new pose.");
+    if(current===name){
+      CAMERA_ESTIMATES[name]=result;
+      drawPhoto();
+    }
+    return result;
+  });
+}
+
+function triangulate(){
+  const revision=reconstructionRevision;
+  run("result",async()=>{
+    await Promise.all(Object.values(pendingInvalidations));
+    const result=await api("/api/triangulate",{
+      marks,
+      square_mm:Number($("square").value)||0,
+      square_size_verified:$("verifiedSquare").checked
+    });
+    if(revision!==reconstructionRevision)throw Error("Inputs changed. Re-run triangulation.");
+    renderGPS(result);
+    $("gpsPanel").scrollIntoView({behavior:"smooth"});
+    return result;
+  });
+}
+
+function semanticGPS(){
+
+  const crop=recognitionCrop(current);
+  if(!crop){
+    report("semanticReport","Select an exterior crop first.");
+    return;
+  }
+
+  run("semanticReport",async()=>{
+
+    const result=await api("/api/semantic",{
+      photo:current,
+      crop
+    });
+
+    if(result.pose_search?.accepted){
+
+      const reconstruction=await api("/api/triangulate",{
+        marks,
+        square_mm:Number($("square").value)||0,
+            square_size_verified:$("verifiedSquare").checked
+      });
+
+      report("result",reconstruction);
+      renderGPS(reconstruction);
+    }
+
+    return result;
+  });
+}
+
+function analyze(){
+  const crop=recognitionCrop(current);
+  if(!crop){
+    report("aiReport","Select an exterior crop first.");
+    return;
+  }
+
+  run("aiReport",()=>api("/api/ai",{
+    photo:current,
+    crop
+  }));
+}
+
+init().catch(e=>report("status",e.message));
+</script>
+</body>
+</html>
