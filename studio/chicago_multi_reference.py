@@ -405,6 +405,7 @@ def main():
     project = studio / "multiview_geometry"
     sys.path[:0] = [str(studio / "studio"), str(project)]
     from benchmark_west_roofs import fit_rotation, reserve
+    from lens_distortion import rectify
     from register_video_views import View
     from video_calibration import fit_relative_sample, reference_camera
 
@@ -414,6 +415,10 @@ def main():
     reference, loaded = reference_camera()
     state = studio / "studio" / "reference-session.json"
     official = map_stage.read_json(state)["model"] if state.exists() else loaded
+    k1 = official.get("radial_k1", 0.)
+    if k1:
+        reference = View(reference.name, "Reference", rectify(reference.image, k1), reference.sky_fraction)
+        official = {**official, "radial_k1": 0.}
     origin = official["world_origin"]
     center = -np.asarray(official["rotation_world_to_camera"]).T @ official["translation_world_to_camera_m"]
     baseline = Reference("Chicago original", reference.image, official)

@@ -93,6 +93,17 @@ function clearMedia() {
   configurePoses([]);
 }
 
+export function setRecordedAircraftTracks(file, imported, utc, height, label) {
+  if (!loaded || loaded.file !== file || demo) return false;
+  tracks = imported;
+  start.value = utc;
+  ground.value = String(height);
+  $("aircraft-track-name").textContent = `${label} · ${tracks.tracks.size} aircraft`;
+  trackInfo.textContent = imported.skipped ? `${imported.skipped} incomplete or invalid rows skipped.` : "";
+  calibrate();
+  return true;
+}
+
 export function setAircraftMedia(file, result) {
   revision++;
   const wasDemo = demo;
@@ -119,7 +130,7 @@ export function setAircraftMedia(file, result) {
   }
   configurePoses(choices);
   mode.value = String(choices.length - 1);
-  loaded = { kind: result.duration_s > 0 ? "video" : "photo" };
+  loaded = { file, kind: result.duration_s > 0 ? "video" : "photo" };
   mediaUrl = URL.createObjectURL(file);
   const usePreview = loaded.kind === "photo" && result.preview?.jpeg;
   video.hidden = loaded.kind !== "video";
@@ -128,6 +139,7 @@ export function setAircraftMedia(file, result) {
   else photo.src = usePreview ? `data:image/jpeg;base64,${result.preview.jpeg}` : mediaUrl;
   stage.hidden = false;
   calibrate();
+  document.dispatchEvent(new CustomEvent("studio-aircraft-media-ready", { detail: file }));
 }
 
 function readPixel() {

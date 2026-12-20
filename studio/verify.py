@@ -47,8 +47,12 @@ def report_summary(report):
     print(f"Mapped points: {len(frame['pairs']) - check} fit + {check} held out · Edges: {len(frame['edges'])}")
     scores = report.get("scores")
     if scores:
-        for key, label in (("original", "Original"), ("points", "Points"), ("points_edges", "Points + edges")):
-            print(f"  {label:16} {format_value(scores.get(key), ' px')} held-out RMS")
+        for key, label in (("original", "Original"), ("points", "Points"), ("points_edges", "Points + edges"),
+                           ("points_radial", "Points + radial")):
+            if key in scores:
+                print(f"  {label:16} {format_value(scores[key], ' px')} held-out RMS")
+        if report.get("trial_radial_k1") is not None:
+            print(f"  Radial trial k1: {report['trial_radial_k1']:.5f}")
     else:
         model = report["model"]
         print("  Bundled calibration held-out RMS:",
@@ -56,10 +60,10 @@ def report_summary(report):
     print()
 
 
-def verify_media(port, path, check_app=False):
+def verify_media(port, path, check_app=False, radial_k1=0.):
     is_video = path.suffix.lower() == ".mp4"
     headers = {"Content-Type": "video/mp4" if is_video else mimetypes.guess_type(path)[0] or "application/octet-stream",
-               "Content-Length": str(path.stat().st_size)}
+               "Content-Length": str(path.stat().st_size), "X-Radial-K1": str(radial_k1)}
     with path.open("rb") as source:
         report = request(port, "POST", "/api/studio-video" if is_video else "/api/studio-photo",
                          source, headers)
@@ -102,6 +106,8 @@ def main():
     fit.add_argument("--fit-current", action="store_true", help="Refit and save the landmarks already stored by Studio.")
     fit.add_argument("--fit-json", type=Path, help="Fit and save the Chicago reference frame from an export.")
     parser.add_argument("--output", type=Path, help="Write a new JSON report.")
+    parser.add_argument("--radial-k1", type=float, default=0.,
+                        help="Input radial coefficient normalized by the image half-diagonal.")
     parser.add_argument("--verify-three-references", action="store_true",
                         help="Verify the reference set, comparison modes and 3D map on the active app.")
     parser.add_argument("media", type=Path, nargs="*")
@@ -113,15 +119,15 @@ def main():
         if args.fit_current or args.fit_json:
             frame = selected_frame(args.fit_json, reference["frame"])
             payload = json.dumps(frame, allow_nan=False).encode()
-            reference = request(args.port, "POST", "/api/studio-fit", payload,
-                                {"Content-Type": "application/json"})
+            request(args.port, "POST", "/api/studio-fit", payload, {"Content-Type": "application/json"})
+            reference = request(args.port, "GET", "/api/studio-reference")
         report_summary(reference)
         if args.verify_three_references:
             shown = [view["name"] for view in reference.get("reference_views", [])]
             if set(shown) != {"Chicago original", "West", "Northwest"}:
                 raise ValueError("The active app does not list all three reference cameras.")
             print("Reference cameras:", ", ".join(shown))
-        results = [verify_media(args.port, path, args.verify_three_references) for path in args.media]
+        results = [verify_media(args.port, path, args.verify_three_references, args.radial_k1) for path in args.media]
         if args.verify_three_references:
             images = [row for row in results if not row["file"].lower().endswith(".mp4")]
             videos = [row for row in results if row["file"].lower().endswith(".mp4")]

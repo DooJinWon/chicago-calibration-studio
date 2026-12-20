@@ -157,7 +157,7 @@ def relative_projection(sample, model):
     return project_rays(local, model["focal_length_px"], model["principal_point_px"])
 
 
-def evaluate_modes(modes, checks, method):
+def evaluate_modes(modes, checks, method, pixel_transform=None):
     """Every fitted mode is measured on the same subset of frames and image points."""
     verified = []
     for sample in checks:
@@ -180,6 +180,10 @@ def evaluate_modes(modes, checks, method):
             if predicted is not None:
                 projections[count] = predicted
         if projections and len(projections) == sum(mode["fit"] is not None for mode in modes.values()):
+            if pixel_transform is not None:
+                size = (sample["width_px"], sample["height_px"])
+                measured = pixel_transform(measured, size)
+                projections = {key: pixel_transform(points, size) for key, points in projections.items()}
             verified.append((sample, measured, projections))
 
     rows = []

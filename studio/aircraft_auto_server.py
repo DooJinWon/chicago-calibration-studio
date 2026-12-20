@@ -1,6 +1,7 @@
 """Optional aircraft extension for the existing Chicago Studio. Original code unchanged."""
 import csv, datetime as dt, gzip, http.server, io, json, math, os, re, runpy, subprocess, sys, tarfile, threading, urllib.parse, urllib.request
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from zoneinfo import ZoneInfo
 
 STUDIO=Path(__file__).resolve().parent
@@ -11,7 +12,8 @@ UTC=dt.timezone.utc
 KNOWN={'20261214T130447':'2026-12-14T19:04:52.900Z','20261214T130802':'2026-12-14T19:08:08.067Z','20261214T131548':'2026-12-14T19:15:54.400Z'}
 GROUND=147.197
 FIELDS=['timestamp_utc','aircraft_id','lat','lon','altitude_wgs84_m','callsign']
-LOCK=threading.Lock()
+ARCHIVE_LOCKS = {}
+ARCHIVE_LOCKS_GUARD = threading.Lock()
 
 def iso(t): return dt.datetime.fromtimestamp(t,UTC).isoformat(timespec='milliseconds').replace('+00:00','Z')
 def timestamp(s):
@@ -167,13 +169,25 @@ def resolve_clip(name,override='',download=False,duration=10):
     parts=[]
     for day in sorted(days):
         p=archive_parts(day)
-        if not p and download: p=download_day(day)
+        if not p and download:
+            with ARCHIVE_LOCKS_GUARD:
+                lock = ARCHIVE_LOCKS.setdefault(day, threading.Lock())
+            with lock:
+                p = archive_parts(day) or download_day(day)
         if not p: return {'utc':iso(t),'time_basis':confidence,'needs_archive':True,'message':f'No complete local archive for {day}. Enable download for this date; daily archives may be large.'}
         parts.append(p)
     rows=[]
     for p in parts: rows.extend(extract(p,lo,hi))
     if not rows: return {'utc':iso(t),'time_basis':confidence,'message':'No usable ADS-B geometric-altitude observations for this time window.'}
-    text=csv_text(rows); temp=cache.with_suffix('.tmp'); temp.write_text(text); temp.replace(cache)
+    text = csv_text(rows)
+    with NamedTemporaryFile(mode="w", encoding="utf-8", dir=CACHE, delete=False) as stream:
+        temp = Path(stream.name)
+        try:
+            stream.write(text)
+            stream.close()
+            temp.replace(cache)
+        finally:
+            temp.unlink(missing_ok=True)
     return {'utc':iso(t),'time_basis':confidence,'csv':text,'source':'adsb.lol daily trace archive (regional, not camera-filtered)','aircraft':len({r[1] for r in rows})}
 
 def config():
@@ -214,7 +228,7 @@ def main():
                         if self.headers.get('X-Chicago-Aircraft')!='1': return self.send_auto(json.dumps({'error':'Use the local Studio UI.'}),status=403)
                         q=urllib.parse.parse_qs(url.query); get=lambda k,d='':q.get(k,[d])[0]
                         try:
-                            with LOCK: result=resolve_clip(get('file'),get('utc'),get('download')=='1',get('duration','10'))
+                            result=resolve_clip(get('file'),get('utc'),get('download')=='1',get('duration','10'))
                             return self.send_auto(json.dumps(result))
                         except Exception as e: return self.send_auto(json.dumps({'error':str(e)}),status=400)
                     return super().do_GET()

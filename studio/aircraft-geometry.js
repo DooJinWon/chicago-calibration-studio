@@ -53,6 +53,19 @@ export function localFrame(origin, groundHeight) {
   };
 }
 
+export function undistortOffset(dx, dy, width, height, k1) {
+  if (!k1) return [dx, dy];
+  const distorted = Math.hypot(dx, dy) / (Math.hypot(width, height) / 2);
+  let low = 0, high = 1.25;
+  for (let pass = 0; pass < 28; pass++) {
+    const mid = (low + high) / 2;
+    if (mid * (1 + k1 * mid ** 2) < distorted) low = mid;
+    else high = mid;
+  }
+  const factor = 1 + k1 * ((low + high) / 2) ** 2;
+  return [dx / factor, dy / factor];
+}
+
 export function cameraForPose(pose, frame) {
   const rotation = pose.rotation_world_to_camera;
   const translation = pose.translation_world_to_camera_m;
@@ -60,15 +73,20 @@ export function cameraForPose(pose, frame) {
   const focal = pose.focal_length_px;
   const [cx, cy] = pose.principal_point_px;
   const [width, height] = pose.image_size_px;
+  const k1 = pose.radial_k1 ?? 0;
+  const radius = Math.hypot(width, height) / 2;
   function project(point) {
     const camera = add(rotation.map(axis => dot(axis, point)), translation);
     const [x, y, z] = camera;
     if (z <= .01) return { status: "behind" };
-    const u = focal * x / z + cx, v = focal * y / z + cy;
+    const dx = focal * x / z, dy = focal * y / z;
+    const factor = 1 + k1 * Math.min((dx / radius) ** 2 + (dy / radius) ** 2, 1.25 ** 2);
+    const u = dx * factor + cx, v = dy * factor + cy;
     return { u, v, status: u >= 0 && u < width && v >= 0 && v < height ? "inside" : "outside" };
   }
   function ray(u, v) {
-    const direction = transposeMultiply(rotation, [(u - cx) / focal, (v - cy) / focal, 1]);
+    const [dx, dy] = undistortOffset(u - cx, v - cy, width, height, k1);
+    const direction = transposeMultiply(rotation, [dx / focal, dy / focal, 1]);
     return scale(direction, 1 / Math.hypot(...direction));
   }
   function heading(u, v) {

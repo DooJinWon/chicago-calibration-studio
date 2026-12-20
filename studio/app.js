@@ -1,3 +1,5 @@
+import { undistortOffset } from "./aircraft-geometry.js";
+
 const $ = (id) => document.getElementById(id);
 const imageCanvas = $("image-view");
 const mapCanvas = $("map-view");
@@ -273,9 +275,13 @@ function cameraGeometry(pose, scene) {
   const levelRight = [Math.cos(a), -Math.sin(a), 0];
   const roll = deg(Math.atan2(dot3(R[1], levelRight), dot3(R[0], levelRight)));
   const [w, h] = size, [cx, cy] = principal;
-  const hfov = deg(Math.atan2(w-cx, f) + Math.atan2(cx, f));
-  const vfov = deg(Math.atan2(h-cy, f) + Math.atan2(cy, f));
-  const rays = [[0,0], [w,0], [w,h], [0,h]].map(([x,y]) => toWorld([(x-cx)/f, (y-cy)/f, 1]));
+  const offset = (x, y) => undistortOffset(x - cx, y - cy, w, h, pose.radial_k1);
+  const hfov = deg(Math.atan2(offset(w, cy)[0], f) - Math.atan2(offset(0, cy)[0], f));
+  const vfov = deg(Math.atan2(offset(cx, h)[1], f) - Math.atan2(offset(cx, 0)[1], f));
+  const rays = [[0,0], [w,0], [w,h], [0,h]].map(([x,y]) => {
+    const [dx, dy] = offset(x, y);
+    return toWorld([dx / f, dy / f, 1]);
+  });
   return { center, forward, rays, heading, pitch, roll, hfov, vfov, f };
 }
 
@@ -540,7 +546,23 @@ function renderPairs() {
       refresh();
       notice(`Removed pair ${pair.id}.`);
     });
-    row.insertCell().append(remove);
+    const actions = row.insertCell();
+    if (canEstimateMapCamera(state.frame)) {
+      const check = document.createElement("input");
+      check.type = "checkbox";
+      check.checked = Boolean(pair.validation_only);
+      check.setAttribute("aria-label", `Use pair ${pair.id} for validation only`);
+      check.addEventListener("change", () => {
+        pair.validation_only = check.checked;
+        resetCameraEstimate(state.frame);
+        refresh();
+        rows.querySelector(`input[aria-label="Use pair ${pair.id} for validation only"]`)?.focus();
+      });
+      const label = document.createElement("label");
+      label.append(check, " Check only ");
+      actions.append(label);
+    }
+    actions.append(remove);
   }
   $("pair-count").textContent = `${pairs.length} ${pairs.length === 1 ? "pair" : "pairs"} in frame`;
   $("table-wrapper").hidden = pairs.length === 0;
@@ -578,10 +600,15 @@ function canEstimateCamera(frame) {
   return frame?.kind === "user" && frame.pairs.filter((pair) => !pair.validation_only).length >= 4;
 }
 
+function canEstimateMapCamera(frame) {
+  return frame?.kind === "user" && frame !== referenceFrame;
+}
+
 function renderCameraEstimate() {
   const frame = state.frame;
   const eligible = canEstimateCamera(frame);
   $("estimate-camera").disabled = !eligible || frame.estimating || frame.matching;
+  $("estimate-map-camera").disabled = !canEstimateMapCamera(frame) || frame.estimating || frame.matching;
   const estimate = frame?.cameraEstimate;
   $("camera-result").hidden = !estimate;
   if (!estimate) {
@@ -592,9 +619,13 @@ function renderCameraEstimate() {
   }
   const camera = estimate.camera;
   const coverage = estimate.building_count === 1 ? " One mapped building limits the estimate." : "";
-  $("camera-status").textContent = `Approximate location from ${estimate.landmark_count} pairs. Fit error ${estimate.rms_px.toFixed(1)} px RMS.${coverage}`;
-  $("camera-lat").textContent = camera.lat.toFixed(5);
-  $("camera-lon").textContent = camera.lon.toFixed(5);
+  const checkRms = estimate.holdout_rms_px;
+  const checks = checkRms == null ? "" : ` Check error ${checkRms.toFixed(1)} px RMS.`;
+  $("camera-status").textContent = estimate.status
+    ? `${estimate.message} Fit error ${estimate.rms_px.toFixed(1)} px RMS.${checks}`
+    : `Approximate location from ${estimate.landmark_count} pairs. Fit error ${estimate.rms_px.toFixed(1)} px RMS.${coverage}`;
+  $("camera-lat").textContent = camera.lat.toFixed(estimate.status ? 7 : 5);
+  $("camera-lon").textContent = camera.lon.toFixed(estimate.status ? 7 : 5);
   $("camera-height").textContent = `${camera.height_above_reference_m.toFixed(1)} m`;
   $("camera-direction").textContent = `${camera.heading_deg.toFixed(1)}° / ${camera.pitch_deg.toFixed(1)}°`;
   $("camera-fov").textContent = `${camera.horizontal_fov_deg.toFixed(1)}°`;
@@ -739,8 +770,9 @@ function worldKey(point) {
   return [point.osm_way_id, point.corner_type, point.corner_index].join("/");
 }
 
-async function estimateCamera(frame) {
-  if (!canEstimateCamera(frame) || frame.estimating || frame.matching) return;
+async function estimateCamera(frame, useMappedCorners = false) {
+  const eligible = useMappedCorners ? canEstimateMapCamera(frame) : canEstimateCamera(frame);
+  if (!eligible || frame.estimating || frame.matching) return;
   const revision = frame.cameraRevision;
   frame.estimating = true;
   frame.cameraError = null;
@@ -749,15 +781,20 @@ async function estimateCamera(frame) {
     ? { ground_altitude_m: state.ground.altitude, vertical_datum: state.ground.datum }
     : {};
   try {
-    const fit = await fetchScene("/api/camera-fit", {
+    const headers = { "Content-Type": "application/json" };
+    if (useMappedCorners) headers["X-Radial-K1"] = $("video-radial-k1").value || "0";
+    const fit = await fetchScene(useMappedCorners ? "/api/studio-map-pose" : "/api/camera-fit", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({
         frame: { width_px: frame.width, height_px: frame.height, pairs: frame.pairs },
         ...ground,
       }),
     });
-    if (frame.cameraRevision === revision) frame.cameraEstimate = fit;
+    if (frame.cameraRevision === revision) {
+      frame.cameraEstimate = fit.camera ? fit : null;
+      frame.cameraError = fit.camera ? null : fit.message;
+    }
   } catch (error) {
     if (frame.cameraRevision === revision) frame.cameraError = error.message;
   } finally {
@@ -840,6 +877,7 @@ $("frame-select").addEventListener("change", () => {
 
 $("find-points").addEventListener("click", () => findMatches(state.frame));
 $("estimate-camera").addEventListener("click", () => estimateCamera(state.frame));
+$("estimate-map-camera").addEventListener("click", () => estimateCamera(state.frame, true));
 
 function nearestCorner(x, y) {
   let nearest = null;
@@ -1157,7 +1195,7 @@ $("save-reference").addEventListener("click", async () => {
   }
   const button = $("save-reference");
   button.disabled = true;
-  $("reference-status").textContent = "Fitting points and edges, then checking withheld landmarks…";
+  $("reference-status").textContent = "Checking point, edge, and radial fits on withheld landmarks…";
   try {
     const frame = {width_px:referenceFrame.width, height_px:referenceFrame.height,
                    pairs:referenceFrame.pairs, edges:referenceFrame.edges};
@@ -1165,7 +1203,9 @@ $("save-reference").addEventListener("click", async () => {
       headers:{"Content-Type":"application/json"},body:JSON.stringify(frame)});
     state.referencePose = result.model;
     const score = value => value == null ? "—" : `${value.toFixed(2)} px`;
-    $("reference-status").textContent = `Saved. Held-out RMS · Original ${score(result.scores.original)} · Points ${score(result.scores.points)} · Points + edges ${score(result.scores.points_edges)}. Active model: ${result.active}.`;
+    const radial = result.trial_radial_k1 == null ? "unavailable" :
+      `${score(result.scores.points_radial)} (k1 ${result.trial_radial_k1.toFixed(4)})`;
+    $("reference-status").textContent = `Saved. Held-out RMS · Original ${score(result.scores.original)} · Points ${score(result.scores.points)} · Points + edges ${score(result.scores.points_edges)} · Points + radial ${radial}. Active model: ${result.active}.`;
     refresh();
   } catch (error) {
     $("reference-status").textContent = error.message;

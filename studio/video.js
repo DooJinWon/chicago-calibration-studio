@@ -2,6 +2,7 @@ import { setAircraftMedia } from "./aircraft.js";
 import { clearVideoCameraMap, showVideoCameraOnMap } from "./app.js";
 
 const input = document.getElementById("video-file");
+const radial = document.getElementById("video-radial-k1");
 const status = document.getElementById("video-status");
 const progress = document.getElementById("video-progress");
 const resultPanel = document.getElementById("video-result");
@@ -206,6 +207,9 @@ async function showResult(result, fileName) {
     map_landmarks: "Calibration from 3D map landmarks.",
     reference_center: "Direction and zoom from verified image matches. Roof updates require support from separate mapped buildings.",
   })[result.method] ?? "The input does not share enough verified features with the three reference images.";
+  if (result.radial_k1) {
+    document.getElementById("video-method").textContent += ` Input radial k1 ${result.radial_k1}.`;
+  }
   const scored = compareModes(result);
   const evaluation = document.getElementById("video-evaluation");
   evaluation.textContent = scored.length
@@ -232,7 +236,8 @@ async function showResult(result, fileName) {
 input.addEventListener("change", async () => {
   const file = input.files[0];
   input.value = "";
-  if (!file) return;
+  if (!file || !radial.reportValidity()) return;
+  const k1 = radial.value || "0";
   clearVideoCameraMap();
   setAircraftMedia(null, null);
   resultPanel.hidden = true;
@@ -251,7 +256,10 @@ input.addEventListener("change", async () => {
   try {
     const response = await fetch(photoInput ? "/api/studio-photo" : "/api/studio-video", {
       method: "POST",
-      headers: { "Content-Type": photoInput ? (file.type || "application/octet-stream") : "video/mp4" },
+      headers: {
+        "Content-Type": photoInput ? (file.type || "application/octet-stream") : "video/mp4",
+        "X-Radial-K1": k1,
+      },
       body: file,
     });
     const result = await response.json().catch(() => null);

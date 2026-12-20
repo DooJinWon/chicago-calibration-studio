@@ -10,6 +10,7 @@ from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation
 
 from map_data import metres_per_degree
+from lens_distortion import K1_MIN, K1_MAX, distort_pixels, undistort_pixels
 
 
 def calibration_pairs(frame):
@@ -91,7 +92,7 @@ def line_distances(projected, edge):
     return (samples - projected[first]) @ normal
 
 
-def fit_camera(world, pixels, size, known_focal, edges=()):
+def fit_camera(world, pixels, size, known_focal, edges=(), *, fit_radial=False):
     # Centre and scale the control points to keep the optimizer well conditioned.
     center = world.mean(axis=0)
     scale = np.linalg.norm(np.ptp(world, axis=0))
@@ -107,6 +108,8 @@ def fit_camera(world, pixels, size, known_focal, edges=()):
         depth = coords[:, 2]
         focal = known_focal if known_focal is not None else np.exp(params[6])
         predicted = coords[:, :2] / np.maximum(depth[:, None], 1e-6) * focal + principal
+        if fit_radial:
+            predicted = distort_pixels(predicted, size, params[-1])
         return predicted, depth, rotation, focal
 
     def residual(params):
@@ -121,6 +124,10 @@ def fit_camera(world, pixels, size, known_focal, edges=()):
     if known_focal is None:
         lower = np.r_[lower, np.log(0.13 * width)]
         upper = np.r_[upper, np.log(3.5 * width)]
+    if fit_radial:
+        if edges:
+            raise ValueError("Fit radial distortion from mapped points.")
+        lower, upper = np.r_[lower, K1_MIN], np.r_[upper, K1_MAX]
     focal_guesses = [known_focal] if known_focal is not None else [0.35 * width, 0.8 * width]
     best = None
     best_cost = np.inf
@@ -134,9 +141,11 @@ def fit_camera(world, pixels, size, known_focal, edges=()):
                 initial = np.r_[Rotation.from_matrix(rotation).as_rotvec(), -rotation @ viewpoint]
                 if known_focal is None:
                     initial = np.r_[initial, np.log(focal)]
+                if fit_radial:
+                    initial = np.r_[initial, 0.]
                 fit = least_squares(residual, initial, bounds=(lower, upper), max_nfev=300)
                 prediction, depth, rotation, fitted_focal = project(fit.x)
-                if not fit.success or (depth <= 0).any():
+                if not fit.success or (depth <= 0).any() or (fit_radial and fit.active_mask[-1]):
                     continue
                 errors = np.linalg.norm(prediction - pixels, axis=1)
                 rms = float(np.sqrt(np.mean(errors ** 2)))
@@ -151,6 +160,9 @@ def fit_camera(world, pixels, size, known_focal, edges=()):
                         "projected_px": prediction.tolist(),
                         "errors_px": errors.tolist(),
                     }
+                    if fit_radial:
+                        best["radial_k1"] = float(fit.x[-1])
+                        best["image_size_px"] = list(size)
     if best is None:
         raise ValueError("No fit converged with all landmarks in front of the camera.")
     return best
@@ -179,6 +191,9 @@ def project_world(world, fit):
     depth = coords[:, 2]
     with np.errstate(divide="ignore", invalid="ignore"):
         projected = coords[:, :2] / depth[:, None] * fit["focal_length_px"] + fit["principal_point_px"]
+    k1 = fit.get("radial_k1", 0.)
+    if k1:
+        projected = distort_pixels(projected, fit["image_size_px"], k1)
     return [point.tolist() if z > 1e-6 and np.isfinite(point).all() else None
             for point, z in zip(projected, depth)]
 
@@ -191,6 +206,12 @@ def camera_location(fit, origin, width, ground_altitude=None, vertical_datum=Non
     east_scale, north_scale = metres_per_degree(origin["lat"])
     lon = (origin["lon"] + east / east_scale + 180) % 360 - 180
     view_east, view_north, view_up = rotation[2]
+    half_width = width / 2
+    k1 = fit.get("radial_k1", 0.)
+    if k1:
+        size = fit["image_size_px"]
+        edge = undistort_pixels([[width, size[1] / 2]], size, k1)[0]
+        half_width = edge[0] - size[0] / 2
     return {
         "lat": float(origin["lat"] + north / north_scale),
         "lon": float(lon),
@@ -200,7 +221,7 @@ def camera_location(fit, origin, width, ground_altitude=None, vertical_datum=Non
         "altitude_datum": vertical_datum,
         "heading_deg": float(np.degrees(np.arctan2(view_east, view_north)) % 360),
         "pitch_deg": float(np.degrees(np.arctan2(view_up, np.hypot(view_east, view_north)))),
-        "horizontal_fov_deg": float(np.degrees(2 * np.arctan(width / (2 * fit["focal_length_px"])))),
+        "horizontal_fov_deg": float(np.degrees(2 * np.arctan(half_width / fit["focal_length_px"]))),
     }
 
 

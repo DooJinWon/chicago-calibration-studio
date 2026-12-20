@@ -66,6 +66,9 @@ main { padding-block: 19px 42px; }
 .video-header { padding-block: 16px; border-bottom: 0; }
 .video-header h2 { font-size: 1.28rem; }
 .video-header:has(input:disabled) .upload-button { opacity: .58; }
+.video-lens { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 0 15px 12px; }
+.video-lens input { width: 6em; }
+.video-lens span { color: var(--muted); font-size: .86rem; }
 .video-state { padding-inline: 15px; }
 .video-state:has(p:empty):has(progress[hidden]) { display: none; }
 .video-state p { padding-bottom: 12px; font-size: .86rem; }

@@ -1,3 +1,4 @@
+import { setRecordedAircraftTracks } from "/aircraft.js";
 import {localFrame,parseTrackCsv,prepareTracks,trackAt} from '/aircraft-geometry.js';
 
 const $=(s,p=document)=>p.querySelector(s);
@@ -7,7 +8,6 @@ function field(test,root=document){return [...root.querySelectorAll('input')].fi
 function labelled(el){return [el.getAttribute('aria-label'),el.placeholder,...[...(el.labels||[])].map(l=>l.textContent),el.closest('label')?.textContent].join(' ');}
 const csvField=()=>field(e=>e.type==='file'&&(/csv/i.test(e.accept)||/ADS.?B CSV/i.test(labelled(e))));
 const timeField=()=>field(e=>/Photo time|clip start|2026-\d{2}-\d{2}T/i.test(labelled(e))&&e.type!=='file');
-const groundField=()=>field(e=>/Map.origin ground|Ellipsoidal height/i.test(labelled(e))&&e.type!=='file');
 let aircraftPanel=heading.parentElement;
 while(aircraftPanel.parentElement && !(csvField()&&aircraftPanel.contains(csvField())) && aircraftPanel!==document.body){aircraftPanel=aircraftPanel.parentElement;}
 const host=document.createElement('div'); host.id='aircraft-auto-extension';
@@ -23,48 +23,128 @@ host.innerHTML=`<style>
 <small>Map: same local Chicago building coordinates; aircraft geometric altitudes and recorded interpolation. Cyan trails are recorded predictions, not visual detections. City building heights and camera center are approximate; yellow view rays, when available, use the selected estimate and ignore roll. Off-screen aircraft may also appear here.</small>`;
 if(aircraftPanel===document.body){heading.insertAdjacentElement('afterend',host);}else{aircraftPanel.appendChild(host);}
 const el=id=>$('#'+id,host); const status=el('aa-status'), utc=el('aa-utc'), autoDownload=el('aa-download'), sel=el('aa-select'), canvas=el('aa-map'), ctx=canvas.getContext('2d');
-let config=null, tracks=new Map(), csvText='', file=null, baseTime=NaN, token=0, clipURL='', loadingAuto=false, timeBasis='', timeSource='', currentDuration=10, autoApplied=false, manual=false, lastDraw=0;
+let config=null, tracks=new Map(), overlayTracks=null, file=null, baseTime=NaN, token=0, clipURL='', timeBasis='', timeSource='', currentDuration=10, manual=false, lastDraw=0;
 let loadedConfig=fetch('/api/aircraft-auto-config').then(r=>{if(!r.ok)throw Error('Map config failed');return r.json()}).then(c=>{config=c;return c}).catch(e=>{status.textContent=String(e);throw e});
 function setField(node,value){if(!node)return false;node.value=String(value);node.dispatchEvent(new Event('input',{bubbles:true}));node.dispatchEvent(new Event('change',{bubbles:true}));return true;}
 function player(){const v=aircraftPanel.querySelector('video');if(v)return v;return [...document.querySelectorAll('video')].find(x=>x.currentSrc||x.src)||null;}
-function resetTracks(){tracks=new Map();csvText='';baseTime=NaN;autoApplied=false;sel.replaceChildren(new Option('All synchronized tracks',''));el('aa-apply').disabled=true;el('aa-csv').hidden=true;if(clipURL)URL.revokeObjectURL(clipURL);clipURL='';}
+function resetTracks(){tracks=new Map();overlayTracks=null;baseTime=NaN;sel.replaceChildren(new Option('All synchronized tracks',''));el('aa-apply').disabled=true;el('aa-csv').hidden=true;if(clipURL)URL.revokeObjectURL(clipURL);clipURL='';}
 function updateSelect(){const old=sel.value;sel.replaceChildren(new Option('All synchronized tracks',''));for(const key of [...tracks.keys()].sort())sel.add(new Option(key,key));if(tracks.has(old))sel.value=old;}
-async function useCSV(text){await loadedConfig;const parsed=parseTrackCsv(text);tracks=prepareTracks(parsed.tracks,localFrame(config.origin,config.ground));csvText=text;updateSelect();if(clipURL)URL.revokeObjectURL(clipURL);clipURL=URL.createObjectURL(new Blob([text],{type:'text/csv'}));const a=el('aa-csv');a.href=clipURL;a.download=(file?file.name.replace(/\.[^.]+$/,''):'manual')+'-adsb.csv';a.hidden=false;el('aa-apply').disabled=false;}
-function applyOverlay(){const cf=csvField(), tf=timeField(), gf=groundField();if(!csvText||!Number.isFinite(baseTime))return false;
-    if(!cf||!tf||!gf){status.textContent='Matched CSV is ready. Existing overlay controls were not located; save CSV and load it manually.';return false;}
-    setField(tf,utc.value);setField(gf,config.ground);
-    try{const transfer=new DataTransfer();transfer.items.add(new File([csvText],el('aa-csv').download,{type:'text/csv'}));loadingAuto=true;cf.files=transfer.files;cf.dispatchEvent(new Event('change',{bubbles:true}));autoApplied=true;status.textContent=timeSource+' · '+tracks.size+' aircraft · '+timeBasis+' · CSV sent to original overlay.';return true;}
-    catch(e){status.textContent='Matched CSV ready, but Safari blocked automatic file selection. Save matched CSV and use the original CSV chooser. '+String(e);return false;}
-    finally{loadingAuto=false;}
+async function useCSV(text,request){await loadedConfig;if(request!==token)return;const parsed=parseTrackCsv(text);tracks=prepareTracks(parsed.tracks,localFrame(config.origin,config.ground));overlayTracks=parsed;updateSelect();if(clipURL)URL.revokeObjectURL(clipURL);clipURL=URL.createObjectURL(new Blob([text],{type:'text/csv'}));const a=el('aa-csv');a.href=clipURL;a.download=(file?file.name.replace(/\.[^.]+$/,''):'manual')+'-adsb.csv';a.hidden=false;el('aa-apply').disabled=false;}
+function applyOverlay() {
+    if (!overlayTracks || !Number.isFinite(baseTime)) return;
+    const label = el('aa-csv').download;
+    const applied = setRecordedAircraftTracks(file, overlayTracks, utc.value, config.ground, label);
+    const sync = applied ? 'Overlay synchronized' : 'Waiting for a camera estimate';
+    status.textContent = [timeSource, tracks.size + ' aircraft', timeBasis, sync].filter(Boolean).join(' · ');
 }
-async function load(override=''){
-    if(!file){status.textContent='Choose a photo or video first.';return;}
-    const my=++token;resetTracks();manual=false;
-    if(!override){utc.value='';setField(timeField(),'');}
-    status.textContent='Looking up recorded ADS-B for '+file.name+'…'+(autoDownload.checked?' Downloading a missing archive can be large.':'');
-    try{await loadedConfig;const q=new URLSearchParams({file:file.name,download:autoDownload.checked?'1':'0',duration:String(currentDuration)});if(override)q.set('utc',override);
-        const res=await fetch('/api/aircraft-auto?'+q,{headers:{'X-Chicago-Aircraft':'1'}});const result=await res.json();if(my!==token)return;
-        if(!res.ok||result.error)throw Error(result.error||'Data lookup failed');
-        utc.value=result.utc;baseTime=Date.parse(result.utc);timeBasis=result.time_basis||'';timeSource=result.source||'';
-        setField(timeField(),utc.value);setField(groundField(),config.ground);
-        if(!result.csv){setField(timeField(),'');status.textContent=(result.message||'No usable records')+' · '+timeBasis;return;}
-        await useCSV(result.csv);if(my!==token)return;
-        status.textContent=timeSource+' · '+tracks.size+' aircraft · '+timeBasis;
-        applyOverlay();
-    }catch(e){if(my===token)status.textContent='ADS-B unavailable: '+String(e);}
+async function load(override = '') {
+    if (!file) {
+        status.textContent = 'Choose a photo or video first.';
+        return;
+    }
+    const request = ++token;
+    resetTracks();
+    manual = false;
+    if (!override) {
+        utc.value = '';
+        setField(timeField(), '');
+    }
+    status.textContent = 'Looking for local ADS-B records for ' + file.name + '…';
+    try {
+        await loadedConfig;
+        if (request !== token) return;
+        const query = new URLSearchParams({file: file.name, download: '0', duration: String(currentDuration)});
+        if (override) query.set('utc', override);
+        const lookup = async () => {
+            const response = await fetch('/api/aircraft-auto?' + query, {headers: {'X-Chicago-Aircraft': '1'}});
+            const result = await response.json();
+            if (!response.ok || result.error) throw Error(result.error || 'ADS-B lookup failed');
+            return result;
+        };
+        let result = await lookup();
+        if (request !== token) return;
+        if (result.needs_archive && autoDownload.checked) {
+            utc.value = result.utc;
+            status.textContent = 'Downloading and indexing the missing ADS-B archive. This may take several minutes.';
+            query.set('download', '1');
+            result = await lookup();
+            if (request !== token) return;
+        }
+        utc.value = result.utc;
+        baseTime = Date.parse(result.utc);
+        timeBasis = result.time_basis || '';
+        timeSource = result.source || '';
+        if (!result.csv) {
+            status.textContent = (result.message || 'No usable records') + ' · ' + timeBasis;
+            return;
+        }
+        await useCSV(result.csv, request);
+        if (request === token) applyOverlay();
+    } catch (error) {
+        if (request === token) status.textContent = 'ADS-B unavailable: ' + error.message;
+    }
 }
-// Capture original upload; no need to change the original calibration handler.
-document.addEventListener('change',e=>{const input=e.target;if(!(input instanceof HTMLInputElement)||input.type!=='file'||!input.files?.length)return;
-    const chosen=input.files[0];if(/\.(mp4|mov|m4v|jpg|jpeg|png|webp)$/i.test(chosen.name)){file=chosen;currentDuration=/\.(mp4|mov|m4v)$/i.test(chosen.name)?10:0;load();}
-    else if(/\.csv$/i.test(chosen.name)&&!loadingAuto){const my=++token;resetTracks();manual=true;const tf=timeField();if(tf?.value)utc.value=tf.value;baseTime=Date.parse(utc.value);chosen.text().then(t=>{if(my!==token)return;return useCSV(t)}).then(()=>{if(my===token)status.textContent='Manual CSV · '+tracks.size+' tracks. Enter its recording UTC if needed.'}).catch(err=>{if(my===token)status.textContent=String(err)});}
-},true);
-el('aa-reload').onclick=()=>{if(manual){baseTime=Date.parse(utc.value);setField(timeField(),utc.value);applyOverlay();return;}load(utc.value.trim());};
-autoDownload.onchange=()=>{if(file&&!csvText&&autoDownload.checked)load(utc.value.trim());};
-el('aa-apply').onclick=()=>{baseTime=Date.parse(utc.value);applyOverlay();};
-utc.addEventListener('change',()=>{if(manual){baseTime=Date.parse(utc.value);setField(timeField(),utc.value);}});
-document.addEventListener('loadedmetadata',e=>{if(e.target.tagName!=='VIDEO'||e.target!==player()||!file)return;const d=e.target.duration;if(Number.isFinite(d)&&d>0&&Math.abs(d-currentDuration)>2){currentDuration=d;load(utc.value.trim());}else if(csvText&&!manual){applyOverlay();}},true);
-// Existing UI may render the overlay after its photo/video analysis finishes.
-let prevBusy=false;setInterval(()=>{if(!file||!csvText||manual)return;const section=[...document.querySelectorAll('h2')].find(x=>x.textContent.includes('Photo and video calibration'))?.closest('section');const busy=/Analyzing .*locally/i.test(section?.textContent||'');if(prevBusy&&!busy)applyOverlay();prevBusy=busy;},500);
+
+document.addEventListener('change', event => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || !input.files?.length) return;
+    const chosen = input.files[0];
+    if (input.id === 'video-file') {
+        file = chosen;
+        currentDuration = /\.mp4$/i.test(chosen.name) ? 10 : 0;
+        load();
+    } else if (input === csvField()) {
+        const request = ++token;
+        resetTracks();
+        manual = true;
+        timeSource = 'Manual CSV';
+        timeBasis = '';
+        const time = timeField()?.value;
+        if (time) utc.value = time;
+        baseTime = Date.parse(utc.value);
+        chosen.text().then(text => {
+            if (request === token) return useCSV(text, request);
+        }).then(() => {
+            if (request === token) status.textContent = 'Manual CSV · ' + tracks.size + ' tracks. Enter its recording UTC if needed.';
+        }).catch(error => {
+            if (request === token) status.textContent = String(error);
+        });
+    }
+}, true);
+
+el('aa-reload').onclick = () => {
+    if (!manual) {
+        load(utc.value.trim());
+        return;
+    }
+    baseTime = Date.parse(utc.value);
+    setField(timeField(), utc.value);
+    applyOverlay();
+};
+autoDownload.onchange = () => {
+    if (file && !overlayTracks && !manual && autoDownload.checked) load(utc.value.trim());
+};
+el('aa-apply').onclick = () => {
+    baseTime = Date.parse(utc.value);
+    applyOverlay();
+};
+utc.addEventListener('change', () => {
+    if (manual) {
+        baseTime = Date.parse(utc.value);
+        setField(timeField(), utc.value);
+    }
+});
+document.addEventListener('studio-aircraft-media-ready', event => {
+    if (event.detail === file && !manual) applyOverlay();
+});
+document.addEventListener('loadedmetadata', event => {
+    if (event.target !== player() || !file || manual) return;
+    const duration = event.target.duration;
+    if (Number.isFinite(duration) && duration > 0 && Math.abs(duration - currentDuration) > 2) {
+        currentDuration = duration;
+        load(utc.value.trim());
+    }
+}, true);
 
 function currentSeconds(){const v=player();return v&&file&&/\.(mp4|mov|m4v)$/i.test(file.name)&&Number.isFinite(v.currentTime)?v.currentTime:0;}
 function pointsAt(time){const rows=[];for(const [id,track] of tracks){if(sel.value&&id!==sel.value)continue;const p=trackAt(track,time);if(p&&p.length>=3&&p.every(Number.isFinite))rows.push({id,p,track});}return rows;}

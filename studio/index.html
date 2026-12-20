@@ -28,6 +28,11 @@
         </div>
         <label class="upload-button primary" for="video-file">Open photo or MP4<input id="video-file" type="file" accept="image/*,.mp4,video/mp4"></label>
       </div>
+      <div class="video-lens">
+        <label for="video-radial-k1">Input radial k1</label>
+        <input id="video-radial-k1" type="number" min="-0.1" max="0.2" step="any" value="0" aria-describedby="video-radial-help">
+        <span id="video-radial-help">Use a measured coefficient for this lens and zoom, normalized by the image half-diagonal.</span>
+      </div>
       <div class="video-state">
         <p id="video-status" role="status"></p>
         <progress id="video-progress" aria-label="Photo or video analysis in progress" hidden></progress>
@@ -140,7 +145,10 @@
     <section class="panel camera-panel" aria-labelledby="camera-heading">
       <div class="section-heading">
         <div><h2 id="camera-heading">Camera estimate</h2><p id="camera-status" role="status">Open a photo to estimate where it was taken.</p></div>
-        <button type="button" id="estimate-camera" disabled>Estimate camera</button>
+        <div>
+          <button type="button" id="estimate-camera" disabled>Estimate camera</button>
+          <button type="button" id="estimate-map-camera" disabled>Estimate from mapped corners</button>
+        </div>
       </div>
       <dl id="camera-result" class="camera-result" hidden>
         <div><dt>Latitude</dt><dd id="camera-lat"></dd></div>

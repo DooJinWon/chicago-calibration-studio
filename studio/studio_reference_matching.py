@@ -1,5 +1,6 @@
 """Photo and clip matching against the registered Chicago reference images."""
 import json
+from functools import lru_cache
 
 import cv2 as cv
 import numpy as np
@@ -11,6 +12,7 @@ from chicago_multi_reference import (
 )
 from benchmark_west_roofs import fit_rotation, reserve
 from calibrate_camera import camera_location
+from lens_distortion import rectify
 from map_data import metres_per_degree
 from video_calibration import View, fit_relative_sample
 
@@ -78,14 +80,25 @@ class ReferenceMatcher:
         return {"source": "Chicago hybrid buildings · OpenStreetMap / FEMA", "origin": origin,
                 "metres_per_degree": {"east": east, "north": north}, "buildings": buildings}
 
-    def match(self, image, index, time, refs, center, clip_anchor=None, temporal=False):
-        original = refs[0]
+    @lru_cache(maxsize=1)
+    def original_view_for_lens(self, k1):
+        if not k1:
+            return self.original_view
+        return View(self.original_view.name, "Reference",
+                    rectify(self.original_view.image, k1), self.original_view.sky_fraction)
+
+    def match(self, image, index, time, refs, center, clip_anchor=None, temporal=False, exterior_boxes=()):
+        source = refs[0]
+        k1 = source.model.get("radial_k1", 0.)
+        original_view = self.original_view_for_lens(k1)
+        original = Reference(source.name, original_view.image, {**source.model, "radial_k1": 0.})
+        refs = [original, *refs[1:]]
         stamp = {"frame_index": index, "time_from_clip_start_s": time}
         primary = View("Input", "Input", image, .5, index)
         if temporal:
             # Most stationary clips remain aligned to the independently solved
             # anchor frame. Every later frame still supplies its own check points.
-            original_fit = fit_relative_sample(primary, stamp, self.original_view, original.model)
+            original_fit = fit_relative_sample(primary, stamp, original_view, original.model)
             if original_fit is not None:
                 return self.tag(original_fit, "Chicago original", "SIFT")
             if clip_anchor is not None:
@@ -100,27 +113,39 @@ class ReferenceMatcher:
                     return self.tag(fit, anchor_sample["reference"], "Clip tracking")
 
         target_views = [primary, View("Input", "Input", image, .27, index)]
-        source_views = {"Chicago original": self.original_view, **self.auxiliary}
+        if exterior_boxes:
+            target_views = [primary]
+            height, width = primary.mask.shape
+            primary.mask.fill(0)
+            for left, top, right, bottom in exterior_boxes:
+                primary.mask[int(top * height):int(np.ceil(bottom * height)),
+                             int(left * width):int(np.ceil(right * width))] = 255
+        source_views = {"Chicago original": original_view, **self.auxiliary}
         backend = dense_model()
         if backend is None:
             target_tiles = ()
         else:
             gray = cv.cvtColor(image, cv.COLOR_BGR2GRAY)
-            target_tiles = [crop_tensor(gray, rect) for rect in TARGET_CROPS]
+            target_tiles = [crop_tensor(gray, rect) for rect in (exterior_boxes or TARGET_CROPS)]
         hits = {}
         for ref in refs:
-            if backend is not None and ref.name not in self.dense_tiles:
+            source_key = (ref.name, k1 if ref is original else 0.)
+            if backend is not None and source_key not in self.dense_tiles:
+                if ref is original:
+                    # Editing the reference can invalidate its rectified feature tiles.
+                    self.dense_tiles = {key: tiles for key, tiles in self.dense_tiles.items()
+                                        if key[0] != ref.name}
                 gray = cv.cvtColor(ref.image, cv.COLOR_BGR2GRAY)
-                self.dense_tiles[ref.name] = [crop_tensor(gray, rect) for rect in CROPS[ref.name]]
+                self.dense_tiles[source_key] = [crop_tensor(gray, rect) for rect in CROPS[ref.name]]
             matches = registration_trials(ref, image, target_views, source_views[ref.name], backend,
-                                          self.dense_tiles.get(ref.name, ()), target_tiles)
+                                          self.dense_tiles.get(source_key, ()), target_tiles)
             if matches:
                 hits[ref.name] = max(matches, key=lambda match: match.quality)
         if not hits:
             # Preserve the original Studio matcher for less distributed matches
             # it has already verified against the saved Chicago frame.
             cv.setRNGSeed(13)
-            fit = fit_relative_sample(primary, stamp, self.original_view, original.model)
+            fit = fit_relative_sample(primary, stamp, original_view, original.model)
             return self.tag(fit, "Chicago original", "SIFT") if fit else None
         best = max(hits.values(), key=lambda match: match.quality)
         primary_hit = hits.get("Chicago original")
