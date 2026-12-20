@@ -560,7 +560,8 @@ class Handler(BaseHTTPRequestHandler):
                     "lidar_controls": {"photo": LIDAR_PHOTO, **lidar_controls()},
                     "reference_center": REF_CENTER,
                     "local_model_ready": model_ready(),
-                    "local_model": MODEL
+                    "local_model": MODEL,
+                    "gps_estimate": self.server.gps_estimate,
                 })
 
             elif self.path.startswith("/photo/"):
@@ -622,12 +623,22 @@ def main():
     parser.add_argument("--no-open", action="store_true")
     parser.add_argument("--photos", nargs="+", type=Path, help="Local JPEG or PNG photos")
     parser.add_argument("--checkerboard-report", type=Path, help="Existing local checkerboard observations")
+    parser.add_argument("--gps-estimate-report", type=Path, help="Experimental GPS estimates for the loaded photos")
     args = parser.parse_args()
     try:
         PHOTOS.update(load_photos(args.photos, args.checkerboard_report))
+        estimate = json.loads(args.gps_estimate_report.read_text()) if args.gps_estimate_report else None
+        if estimate is not None:
+            if (not isinstance(estimate, dict)
+                    or estimate.get("status") != "unverified_map_estimate"
+                    or not isinstance(estimate.get("source_photos"), list)
+                    or not all(isinstance(name, str) for name in estimate["source_photos"])
+                    or sorted(estimate["source_photos"]) != sorted(PHOTOS)):
+                raise ValueError("Choose an experimental GPS estimate report for the loaded photos.")
     except (OSError, ValueError, cv2.error) as error:
         parser.error(str(error))
     with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
+        server.gps_estimate = estimate
         url = f"http://127.0.0.1:{server.server_port}/"
         print(f"Chicago Hybrid Localization · {len(PHOTOS)} photos · {len(BUILDINGS)} buildings · {url}", flush=True)
         if not args.no_open:

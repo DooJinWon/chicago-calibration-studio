@@ -71,6 +71,9 @@ label{display:block;margin:8px 0}
 }
 .gps-A{border-top:4px solid #ffd453}
 .gps-B{border-top:4px solid #38bdf8}
+.gps-estimate-grid{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.gps-estimate-grid[hidden]{display:none}
+.gps-estimate-grid .gps-value{font-size:clamp(20px,2.3vw,31px)}
 @media(max-width:650px){
     .gps-grid{grid-template-columns:1fr}
 }
@@ -154,6 +157,17 @@ summary{
 </header>
 
 <main>
+
+<section class="panel" id="gpsEstimatePanel">
+    <h2>Antenna GPS Estimates</h2>
+    <div id="gpsEstimateCards" class="gps-grid gps-estimate-grid" hidden></div>
+    <p id="gpsEstimateStatus" role="status">Load a local estimate report to see antenna coordinates.</p>
+    <details id="gpsEstimateImport" open>
+        <summary>Load a GPS estimate report</summary>
+        <label for="gpsEstimateFile">Local JSON report</label>
+        <input type="file" id="gpsEstimateFile" accept=".json,application/json">
+    </details>
+</section>
 
 <section class="panel" id="cameraPanel">
     <h2>Camera Location Estimates</h2>
@@ -836,8 +850,69 @@ async function init(){
   $("recognitionConfig").textContent=S.local_model_ready
     ?"Local model: "+S.local_model
     :"Start Ollama in local-only mode with "+S.local_model+" to enable photo detection.";
+  loadGPSReport();
   renderCameraCards();
   loadPhoto();
+}
+
+function showGPSReport(report){
+  const photos=Object.keys(S.photos).sort();
+  if(report?.status!=="unverified_map_estimate" ||
+     !Array.isArray(report.source_photos) ||
+     JSON.stringify([...report.source_photos].sort())!==JSON.stringify(photos)){
+    throw new Error("Choose an experimental estimate report for the photos in this workspace.");
+  }
+
+  const coordinates=Object.entries(report.coordinates||{});
+  if(!coordinates.length || coordinates.some(([name, point])=>
+    !/^[A-Z]$/.test(name) || !Number.isFinite(point?.latitude_deg) ||
+    Math.abs(point.latitude_deg)>90 || !Number.isFinite(point.longitude_deg) ||
+    Math.abs(point.longitude_deg)>180)){
+    throw new Error("The report needs latitude and longitude for each antenna.");
+  }
+
+  const cards=coordinates.map(([name,point])=>{
+    const card=uiNode("article", `gps-card gps-${name}`, "");
+    card.append(uiNode("h3", "camera-name", `Antenna ${name}`));
+    if(typeof point.location==="string")card.append(uiNode("div","",point.location));
+    for(const [label,value] of [["LATITUDE",point.latitude_deg],["LONGITUDE",point.longitude_deg]]){
+      card.append(uiNode("div","gps-label",label),uiNode("div","gps-value",numeric(value,6)));
+    }
+    const error=point.reprojection_rms_px;
+    if(Number.isFinite(error))metric(card,"Photo reprojection RMS",numeric(error,2," px"));
+    const shift=point.tested_horizontal_shift_m;
+    if(Number.isFinite(shift))metric(card,"Largest tested horizontal shift",numeric(shift,1," m"));
+    return card;
+  });
+  $("gpsEstimateCards").replaceChildren(...cards);
+  $("gpsEstimateCards").hidden=false;
+  const method=typeof report.method==="string" ? report.method+". " : "";
+  $("gpsEstimateStatus").textContent=method+"Unverified map estimates. The tested shifts do not bound absolute GPS error. GPS altitude is unavailable.";
+  $("gpsEstimateImport").open=false;
+}
+
+function loadGPSReport(){
+  const storageKey="chicago-hybrid-gps-estimate";
+  try{
+    const report=S.gps_estimate ?? JSON.parse(localStorage.getItem(storageKey)||"null");
+    if(report)showGPSReport(report);
+  }catch(error){
+    $("gpsEstimateStatus").textContent=error.message;
+  }
+
+  $("gpsEstimateFile").addEventListener("change",async event=>{
+    const file=event.target.files[0];
+    if(!file)return;
+    try{
+      const report=JSON.parse(await file.text());
+      showGPSReport(report);
+      try{localStorage.setItem(storageKey,JSON.stringify(report));}catch(error){}
+    }catch(error){
+      $("gpsEstimateStatus").textContent=error.message;
+    }finally{
+      event.target.value="";
+    }
+  });
 }
 
 function loadPhoto(){
@@ -1526,11 +1601,12 @@ async function searchReferences(mode){
 
 function exportLocalization(){
   const documentData={camera_poses:CAMERA_ESTIMATES, antennas:GPS_DATA,
+    marks,
     square_mm:Number($("square").value), square_size_verified:$("verifiedSquare").checked};
   const link=document.createElement("a");
   const url=URL.createObjectURL(new Blob([JSON.stringify(documentData,null,2)],{type:"application/json"}));
   link.href=url;
-  link.download="chicago-localization.json";
+  link.download="chicago-localization-with-marks.json";
   link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }

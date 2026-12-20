@@ -44,6 +44,44 @@ The server opens [the local app](http://127.0.0.1:8031/). Use `--no-open` to sta
 
 The final lab photo's LiDAR fit did not pass its independent check. Its partial board was also unresolved for GPS registration. Local antenna coordinates and reprojection errors are distinct from validated geographic coordinates.
 
+## Display the final window-based GPS estimates
+
+Use the **Load a GPS estimate report** control and select your local
+`chicago-window-antenna-estimates.json` file. To load it at startup, pass
+`--gps-estimate-report /path/to/chicago-window-antenna-estimates.json` along with the
+three source photos. The report must list the exact filenames used by the app.
+The displayed coordinates are horizontal estimates. Reprojection RMS is in pixels,
+and the largest tested shift is the displacement seen under the tested assumptions.
+
+The December lab experiment used the `reconstruct_window_planes.py` and
+`solve_window_gps.py` tools in this directory. These are dataset-specific
+commands that operate on local files. The LiDAR input is an already prepared
+NumPy array in the Chicago reference map's east, north, and up frame. The
+third-view pose and window image controls are previously saved local inputs.
+The controls JSON records `photo_pixel_frame_width` and the two marked
+endpoints of each window edge in each of the three source photos.
+
+```sh
+.venv/bin/python -B reconstruct_window_planes.py \
+  --photos /path/to/first.jpg /path/to/second.jpg /path/to/third.jpg \
+  --checkerboard-report /path/to/checkerboard_report.json \
+  --third-pose /path/to/third-pose-track.json \
+  --controls /path/to/window-image-controls.json \
+  --output results/constrained-window-planes.json
+
+.venv/bin/python -B solve_window_gps.py \
+  --indoor results/constrained-window-planes.json \
+  --lidar-enu /path/to/tower-lidar-enu.npy \
+  --reconstruction /path/to/local-antenna-reconstruction.json \
+  --photos /path/to/first.jpg /path/to/second.jpg /path/to/third.jpg
+```
+
+Use either the local antenna app export or the earlier reconstruction JSON
+for `--reconstruction`. The first two photos must be the full-board views.
+The solver writes a JSON report for the app and a CSV for comparison under
+`results/window-gps/`. An optional historical room point can be supplied as
+`--room-reference LAT LON` for comparison.
+
 ## Verify
 
 ```sh
